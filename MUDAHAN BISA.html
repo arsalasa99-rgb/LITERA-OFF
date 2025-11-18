@@ -1,0 +1,2729 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LITERA-OFF</title>
+    
+    <!-- 
+      LITERA-OFF: Literacy, Numeracy, and Science Reasoning – Offline System
+      Prototipe Fungsional HTML Tunggal (Versi 2.0 - Konten Dinamis)
+      Pengembang: Gemini (sebagai pengembang front-end, UI/UX, dan integrasi AI)
+      Prinsip: 100% Offline, Tanpa dependensi eksternal, Mobile-First, UI Kaca Buram, Database Konten JS.
+    -->
+    
+    <style>
+        /* === 1. RESET DAN PENGATURAN DASAR === */
+        :root {
+            --dark-blue-1: #0a192f;
+            --dark-blue-2: #1a3a68;
+            --light-blue-1: #007aff;
+            --light-blue-2: #64ffda; /* Aksen (alternatif) */
+            --green-correct: rgba(100, 255, 218, 0.2);
+            --red-wrong: rgba(255, 80, 80, 0.2);
+            --text-primary: #e6f1ff;
+            --text-secondary: #a8b2d1;
+            --glass-bg: rgba(25, 50, 80, 0.5);
+            --glass-border: rgba(255, 255, 255, 0.18);
+            --shadow-light: 0 4px 12px rgba(0, 0, 0, 0.1);
+            --shadow-medium: 0 8px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent; /* Hapus flash biru saat disentuh */
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(180deg, var(--dark-blue-1), var(--dark-blue-2));
+            background-attachment: fixed;
+            color: var(--text-primary);
+            /* === PERBAIKAN 1 === */
+            overflow-x: hidden; /* Mencegah scroll horizontal di body */
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* === 2. STRUKTUR APLIKASI UTAMA === */
+        #app-container {
+            /* === PERBAIKAN 2 === */
+            width: 100%; /* Mengganti 100vw untuk menghindari overflow scrollbar */
+            height: 100vh;
+            position: relative;
+            /* === PERBAIKAN 3 === */
+            overflow-x: hidden; /* Mencegah scroll horizontal di kontainer utama */
+            background: linear-gradient(180deg, var(--dark-blue-1), var(--dark-blue-2)); /* Fallback jika vh/vw aneh */
+        }
+        
+        /* Latar belakang abstrak (seperti diminta) */
+        #app-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image:
+                linear-gradient(45deg, rgba(100, 255, 218, 0.05) 2px, transparent 0),
+                linear-gradient(-45deg, rgba(100, 255, 218, 0.05) 2px, transparent 0);
+            background-size: 30px 30px;
+            background-position: 0 0, 15px 15px;
+            opacity: 0.3;
+            z-index: 1;
+        }
+
+        .page {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            /* Padding untuk header dan nav-bar */
+            padding-top: 70px; /* Ruang untuk global-header */
+            padding-bottom: 80px; /* Ruang untuk bottom-nav */
+            z-index: 2;
+            
+            /* Sembunyikan by default */
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(100%);
+            transition: opacity 0.4s ease-in-out, visibility 0.4s ease-in-out, transform 0.4s ease-in-out;
+        }
+        
+        /* Halaman Splash dan Login tidak punya padding standar */
+        #page-splash, #page-login {
+            padding-top: 0;
+            padding-bottom: 0;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        /* Transisi Halaman Aktif */
+        .page.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0);
+            z-index: 3;
+        }
+        
+        /* Transisi Halaman Keluar */
+        .page.exiting-left {
+            transform: translateX(-100%);
+            opacity: 0;
+            z-index: 2;
+        }
+        
+        .page.exiting-right {
+            transform: translateX(100%);
+            opacity: 0;
+            z-index: 2;
+        }
+
+        /* Kontainer Konten di dalam Halaman */
+        .page-content {
+            padding: 0 20px 20px 20px;
+            flex-grow: 1;
+        }
+
+        /* === 3. HEADER GLOBAL DAN NAVIGASI BAWAH === */
+        
+        #global-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 70px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            /* Efek blur untuk header */
+            background: rgba(10, 25, 47, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--glass-border);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+        }
+        
+        #global-header.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        #header-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding-right: 10px; /* Jarak dari ikon profil */
+        }
+
+        .header-icon {
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            cursor: pointer;
+            padding: 8px; /* Area sentuh lebih besar */
+            flex-shrink: 0;
+        }
+        
+        #back-button {
+            display: none; /* Ditampilkan oleh JS */
+        }
+        
+        #profile-icon {
+             display: none; /* Ditampilkan oleh JS */
+        }
+
+        #bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 70px;
+            background: rgba(10, 25, 47, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 10;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(100%);
+            transition: opacity 0.3s, visibility 0.3s, transform 0.3s;
+        }
+
+        #bottom-nav.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 10px;
+            font-weight: 500;
+            cursor: pointer;
+            flex-grow: 1;
+            height: 100%;
+            transition: color 0.2s;
+            text-align: center;
+        }
+
+        .nav-item .nav-icon {
+            width: 24px;
+            height: 24px;
+            margin-bottom: 4px;
+            stroke-width: 2;
+        }
+
+        .nav-item.active {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+        
+        .nav-item:active {
+            transform: scale(0.95);
+        }
+
+        /* === 4. IKON SVG (Line-art) === */
+        /* Menggunakan inline SVG untuk 0 dependensi */
+        .svg-icon {
+            width: 24px;
+            height: 24px;
+            stroke: currentColor;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 2;
+        }
+        
+        /* === 5. KOMPONEN UI UMUM === */
+        
+        h1, h2, h3 {
+            color: var(--text-primary);
+            margin-bottom: 15px;
+        }
+
+        h1 { font-size: 28px; font-weight: 700; }
+        h2 { font-size: 24px; font-weight: 600; }
+        h3 { font-size: 20px; font-weight: 600; }
+        p {
+            font-size: 16px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+        
+        /* Gaya Teks di dalam Konten */
+        .content-card p { color: var(--text-secondary); }
+        .content-card strong { color: var(--text-primary); }
+        .content-card ul, .content-card ol {
+            color: var(--text-secondary);
+            margin-left: 20px;
+            margin-bottom: 15px;
+        }
+        .content-card li { margin-bottom: 8px; line-height: 1.6; }
+
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 15px 20px;
+            background: var(--light-blue-1);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: var(--shadow-light);
+            transition: transform 0.1s ease, box-shadow 0.2s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+            box-shadow: none;
+        }
+        
+        .btn.btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-primary);
+            border: 1px solid var(--glass-border);
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 16px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        
+        .input-field::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--light-blue-1);
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.3);
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            box-shadow: var(--shadow-medium);
+            padding: 20px;
+            margin-bottom: 20px;
+            /* Animasi */
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeIn-up 0.5s ease-out forwards;
+        }
+        
+        /* Animasi */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+
+        @keyframes fadeIn-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* === 6. STYLING HALAMAN SPESIFIK === */
+
+        /* --- Halaman Splash --- */
+        #page-splash {
+            background: linear-gradient(160deg, var(--dark-blue-1) 0%, #0a192f 100%);
+            z-index: 20; /* Di atas segalanya saat awal */
+        }
+        
+        .splash-content {
+            animation: fadeIn-up 1s ease-out;
+            padding: 20px;
+        }
+
+        #splash-logo {
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(145deg, var(--light-blue-1), var(--light-blue-2));
+            border-radius: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto 20px auto;
+            font-size: 40px;
+            font-weight: 700;
+            color: var(--dark-blue-1);
+            box-shadow: var(--shadow-medium);
+        }
+        
+        #page-splash h1 {
+            font-size: 32px;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+        }
+        
+        #page-splash p {
+            font-size: 14px;
+            color: var(--text-secondary);
+            max-width: 300px;
+            margin: 0 auto 40px auto;
+        }
+        
+        #splash-start-btn {
+            max-width: 300px;
+            margin: 0 auto;
+        }
+
+        /* --- Halaman Login --- */
+        #page-login {
+            z-index: 19;
+        }
+        
+        #login-panel {
+            width: 90%;
+            max-width: 400px;
+            animation-delay: '0.2s'; /* Animasi setelah splash */
+        }
+        
+        .tos-label {
+            display: flex;
+            align-items: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+        
+        #tos-checkbox {
+            margin-right: 10px;
+        }
+
+        /* --- Halaman NAVIGATOR-AI (Dashboard) --- */
+        #page-navigator .page-content {
+            animation-delay: '0.2s';
+        }
+
+        .sonar-recommendation {
+            border: 1px solid var(--light-blue-1);
+            background: rgba(0, 122, 255, 0.1);
+        }
+        
+        .sonar-recommendation h3 {
+            color: var(--light-blue-1);
+            display: flex;
+            align-items: center;
+        }
+        
+        .sonar-recommendation .svg-icon {
+            margin-right: 10px;
+            stroke: var(--light-blue-1);
+        }
+
+        .progress-card h3 {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .progress-card .svg-icon {
+            margin-right: 10px;
+            stroke: var(--light-blue-2);
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-bar-inner {
+            width: 0%; /* Diatur oleh JS */
+            height: 100%;
+            background: linear-gradient(90deg, var(--light-blue-1), var(--light-blue-2));
+            border-radius: 5px;
+            transition: width 0.5s ease-out;
+        }
+        
+        .progress-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        /* --- Halaman Modul (Umum) --- */
+        .module-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .module-header .svg-icon {
+            width: 60px;
+            height: 60px;
+            stroke: var(--light-blue-2);
+            margin-bottom: 10px;
+        }
+        
+        .module-header h1 {
+            margin-bottom: 5px;
+        }
+
+        .feature-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+        
+        .feature-card:active {
+            transform: scale(0.98);
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .feature-card-info {
+            flex-grow: 1;
+        }
+        
+        .feature-card-info h3 {
+            margin-bottom: 5px;
+            color: var(--text-primary);
+        }
+        
+        .feature-card-info p {
+            margin-bottom: 0;
+            font-size: 14px;
+        }
+        
+        .feature-card .svg-icon {
+            stroke: var(--text-secondary);
+            flex-shrink: 0;
+            margin-left: 15px;
+        }
+
+        /* --- Halaman Belajar & Latihan (Generik) --- */
+        .content-card {
+            margin-bottom: 20px;
+        }
+        
+        .content-card h2 {
+            border-bottom: 2px solid var(--light-blue-1);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .sonar-box {
+            background: rgba(0, 122, 255, 0.1);
+            border: 1px solid var(--light-blue-1);
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        
+        .sonar-box p {
+            color: var(--text-primary);
+            font-size: 15px;
+            margin-bottom: 0;
+        }
+        
+        .sonar-box strong {
+            color: var(--light-blue-1);
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        
+        .sonar-box .svg-icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+        }
+
+        .question-container {
+            margin: 25px 0;
+        }
+        
+        .question-text {
+            font-size: 18px;
+            font-weight: 500;
+            color: var(--text-primary);
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+        
+        .answer-option {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 16px;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        
+        .answer-option:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .answer-option.selected {
+            background: var(--light-blue-1);
+            border-color: var(--light-blue-1);
+        }
+        
+        .answer-option.correct {
+            background: var(--green-correct);
+            border-color: var(--light-blue-2);
+        }
+        
+        .answer-option.wrong {
+            background: var(--red-wrong);
+            border-color: rgba(255, 80, 80, 0.5);
+        }
+        
+        /* Nonaktifkan pointer events saat jawaban diberikan */
+        .answer-options.disabled .answer-option {
+            pointer-events: none;
+        }
+
+        /* --- Modul SCI-LAB (Simulasi) --- */
+        .simulation-container {
+            width: 100%;
+            height: 200px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding: 10px;
+            overflow: hidden;
+        }
+        
+        #sci-graph-bar {
+            width: 50px;
+            height: 10px; /* Mulai dari 10px */
+            background: linear-gradient(0deg, var(--light-blue-1), var(--light-blue-2));
+            border-radius: 5px 5px 0 0;
+            transition: height 0.3s ease;
+        }
+        
+        #sci-slider {
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        #sci-slider-value {
+            text-align: center;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-top: 10px;
+        }
+
+        /* --- Modul NUMERIX (Upload) --- */
+        #numerix-upload-label {
+            display: block;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px dashed var(--glass-border);
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            color: var(--text-secondary);
+            margin-bottom: 15px;
+        }
+        
+        #numerix-upload-label:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        #numerix-upload-input {
+            display: none;
+        }
+        
+        #numerix-upload-preview {
+            text-align: center;
+            font-style: italic;
+            color: var(--text-secondary);
+        }
+
+        /* --- Halaman ASK-SONAR (Chat) --- */
+        #page-ask-sonar {
+            padding-top: 70px;
+            padding-bottom: 0; /* Chat mengisi seluruh layar */
+        }
+        
+        #chat-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 10px 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .chat-bubble {
+            max-width: 80%;
+            padding: 10px 15px;
+            border-radius: 18px;
+            margin-bottom: 10px;
+            line-height: 1.5;
+            opacity: 0;
+            transform: translateY(10px);
+            animation: fadeIn-up 0.3s ease-out forwards;
+        }
+        
+        .chat-bubble.sender-user {
+            background-color: var(--light-blue-1);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .chat-bubble.sender-sonar {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        
+        #chat-input-bar {
+            width: 100%;
+            height: 70px;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            background: rgba(10, 25, 47, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-top: 1px solid var(--glass-border);
+            z-index: 11; /* Di atas bottom nav jika tumpang tindih */
+        }
+        
+        #chat-input {
+            flex-grow: 1;
+            padding: 12px 15px;
+            border: 1px solid var(--glass-border);
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 20px;
+            color: var(--text-primary);
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        
+        #chat-input:focus {
+            outline: none;
+            border-color: var(--light-blue-1);
+        }
+        
+        #chat-send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--light-blue-1);
+            border: none;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.1s ease;
+        }
+        
+        #chat-send-btn:active {
+            transform: scale(0.9);
+        }
+
+        /* --- Halaman Profil --- */
+        .profile-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        
+        #profile-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: var(--glass-bg);
+            border: 2px solid var(--light-blue-1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            font-weight: 600;
+            color: var(--light-blue-1);
+            margin-bottom: 15px;
+        }
+        
+        #profile-name {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 5px;
+        }
+        
+        #profile-info {
+            font-size: 16px;
+            color: var(--text-secondary);
+        }
+        
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .setting-item p {
+            margin-bottom: 0;
+            color: var(--text-primary);
+        }
+        
+        /* Toggle Switch Sederhana */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 28px;
+        }
+        .toggle-switch input { display: none; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            transition: .4s;
+            border-radius: 28px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 4px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: var(--light-blue-1);
+        }
+        input:checked + .slider:before {
+            transform: translateX(22px);
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- 
+      Kontainer Aplikasi Utama
+      Tempat semua halaman dan navigasi berada
+    -->
+    <div id="app-container">
+
+        <!-- 
+          Header Global
+          Muncul di semua halaman kecuali Splash & Login
+          Berisi tombol Kembali dan ikon Profil
+        -->
+        <header id="global-header">
+            <button id="back-button" class="header-icon">
+                <!-- Ikon: Panah Kiri (Kembali) -->
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"></path></svg>
+            </button>
+            <h2 id="header-title"></h2>
+            <button id="profile-icon" class="header-icon">
+                <!-- Ikon: Pengguna (Profil) -->
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            </button>
+        </header>
+
+        <!-- 
+          ===== HALAMAN 1: SPLASH SCREEN =====
+        -->
+        <div class="page active" id="page-splash">
+            <div class="splash-content">
+                <div id="splash-logo">L-O</div>
+                <h1>LITERA-OFF</h1>
+                <p>Literacy, Numeracy, and Science Reasoning – Offline System</p>
+                <button id="splash-start-btn" class="btn">Get Started</button>
+            </div>
+        </div>
+
+        <!-- 
+          ===== HALAMAN 2: LOGIN =====
+        -->
+        <div class="page" id="page-login">
+            <div id="login-panel" class="glass-card">
+                <h2>Selamat Datang!</h2>
+                <p>Masuk untuk memulai petualangan belajarmu.</p>
+                
+                <input type="text" id="login-name" class="input-field" placeholder="Nama Lengkap atau ID Siswa" required>
+                
+                <select id="login-jenjang" class="input-field" required>
+                    <option value="" disabled selected>Pilih Jenjang</option>
+                    <option value="SMP">SMP</option>
+                    <option value="SMA">SMA</option>
+                </select>
+                
+                <input type="text" id="login-kelas" class="input-field" placeholder="Kelas (Contoh: 7A atau 10-IPA-1)" required>
+                
+                <label class="tos-label">
+                    <input type="checkbox" id="tos-checkbox" required>
+                    Saya setuju dengan syarat dan ketentuan.
+                </label>
+                
+                <button id="login-btn" class="btn">Masuk</button>
+            </div>
+        </div>
+
+        <!-- 
+          ===== HALAMAN 3: NAVIGATOR-AI (DASHBOARD) =====
+        -->
+        <div class="page" id="page-navigator">
+            <div class="page-content">
+                <h2>NAVIGATOR-AI</h2>
+                <p>Dashboard adaptif yang memetakan progres dan jalur belajarmu.</p>
+                
+                <!-- Rekomendasi SONAR-AI -->
+                <div class="glass-card sonar-recommendation" id="navigator-sonar-card">
+                    <h3>
+                        <!-- Ikon: Otak/AI -->
+                        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M9 12h6M9 16h6M9 8h6"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path><path d="M12 22v-2"></path><path d="M12 2v2"></path><path d="M22 12h-2"></path><path d="M4 12H2"></path></svg>
+                        Rekomendasi SONAR-AI
+                    </h3>
+                    <p id="sonar-recommendation-text">Memuat progres belajarmu...</p>
+                    <button id="sonar-recommendation-action" class="btn btn-secondary" style="margin-top: 15px; width: auto; padding: 8px 15px; font-size: 14px; display: none;">Mulai Belajar</button>
+                </div>
+
+                <!-- Progres Literasi -->
+                <div class="glass-card progress-card" style="animation-delay: 0.1s;">
+                    <h3>
+                        <!-- Ikon: Buku -->
+                        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20v2H6.5A2.5 2.5 0 0 1 4 19.5z"></path><path d="M4 5h16v10H6.5A2.5 2.5 0 0 1 4 12.5V5zM4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"></path></svg>
+                        LITE-READ (Literasi)
+                    </h3>
+                    <div class="progress-bar">
+                        <div id="progress-lite-read" class="progress-bar-inner"></div>
+                    </div>
+                    <div class="progress-stats">
+                        <span id="stats-lite-read-level">Level 1</span>
+                        <span id="stats-lite-read-percent">0%</span>
+                    </div>
+                </div>
+                
+                <!-- Progres Numerasi -->
+                <div class="glass-card progress-card" style="animation-delay: 0.2s;">
+                    <h3>
+                        <!-- Ikon: Kalkulator/Angka -->
+                        <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="8" y1="8" x2="16" y2="8"></line><line x1="8" y1="12" x2="16" y2="12"></line><line x1="8" y1="16" x2="16" y2="16"></line></svg>
+                        NUMERIX (Numerasi)
+                    </h3>
+                    <div class="progress-bar">
+                        <div id="progress-numerix" class="progress-bar-inner"></div>
+                    </div>
+                    <div class="progress-stats">
+                        <span id="stats-numerix-level">Level 1</span>
+                        <span id="stats-numerix-percent">0%</span>
+                    </div>
+                </div>
+                
+                <!-- Progres Sains -->
+                <div class="glass-card progress-card" style="animation-delay: 0.3s;">
+                    <h3>
+                        <!-- Ikon: Atom/Lab -->
+                        <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><path d="M12 2a10 10 0 1 0 5.6 1.8"></path><path d="M12 22a10 10 0 0 1-5.6-18.2"></path><path d="M12 2a10 10 0 0 1 5.6 18.2"></path><path d="M12 22a10 10 0 1 0-5.6-1.8"></path></svg>
+                        SCI-LAB (Sains)
+                    </h3>
+                    <div class="progress-bar">
+                        <div id="progress-sci-lab" class="progress-bar-inner"></div>
+                    </div>
+                    <div class="progress-stats">
+                        <span id="stats-sci-lab-level">Level 1</span>
+                        <span id="stats-sci-lab-percent">0%</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        
+        <!-- 
+          ===== HALAMAN 4: LITE-READ (MODUL) =====
+        -->
+        <div class="page" id="page-lite-read">
+            <div class="page-content">
+                <div class="module-header">
+                    <!-- Ikon: Buku -->
+                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20v2H6.5A2.5 2.5 0 0 1 4 19.5z"></path><path d="M4 5h16v10H6.5A2.5 2.5 0 0 1 4 12.5V5zM4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"></path></svg>
+                    <h1>LITE-READ</h1>
+                    <p>Memahami teks, ide pokok, alur logis, dan konteks bacaan.</p>
+                </div>
+                
+                <div class="glass-card feature-card" data-action="load-list" data-key="liteRead-belajarTopics">
+                    <div class="feature-card-info">
+                        <h3>Belajar Konsep</h3>
+                        <p>Memahami Teks Eksplanasi, Naratif, dll.</p>
+                    </div>
+                    <!-- Ikon: Panah Kanan -->
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                
+                <div class="glass-card feature-card" data-action="load-list" data-key="liteRead-latihanTopics">
+                    <div class="feature-card-info">
+                        <h3>Latihan Pemahaman</h3>
+                        <p>Uji kemampuanmu membaca mendalam</p>
+                    </div>
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                
+                <div class="glass-card feature-card" data-action="load-list" data-key="liteRead-eksplorasiTopics">
+                    <div class="feature-card-info">
+                        <h3>Eksplorasi Lanjutan</h3>
+                        <p>Analisis Grafik dan Tabel</p>
+                    </div>
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- 
+          ===== HALAMAN 5: NUMERIX (MODUL) =====
+        -->
+        <div class="page" id="page-numerix">
+             <div class="page-content">
+                <div class="module-header">
+                    <!-- Ikon: Kalkulator/Angka -->
+                    <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="8" y1="8" x2="16" y2="8"></line><line x1="8" y1="12" x2="16" y2="12"></line><line x1="8" y1="16" x2="16" y2="16"></line></svg>
+                    <h1>NUMERIX</h1>
+                    <p>Memperkuat konsep dan penalaran angka terapan.</p>
+                </div>
+                
+                <div class="glass-card feature-card" data-action="load-list" data-key="numerix-belajarTopics">
+                    <div class="feature-card-info">
+                        <h3>Matematika Dasar</h3>
+                        <p>Konsep Persen, Perbandingan, dan Pola</p>
+                    </div>
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                
+                <div class="glass-card feature-card" data-action="load-list" data-key="numerix-latihanTopics">
+                    <div class="feature-card-info">
+                        <h3>Penalaran Kuantitatif</h3>
+                        <p>Latihan soal cerita dan analisis data</p>
+                    </div>
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                
+                <div class="glass-card feature-card" data-action="load-list" data-key="numerix-rumus">
+                    <div class="feature-card-info">
+                        <h3>Bank Rumus</h3>
+                        <p>Kumpulan rumus penting dan contohnya</p>
+                    </div>
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 
+          ===== HALAMAN 6: SCI-LAB (MODUL) =====
+        -->
+        <div class="page" id="page-sci-lab">
+             <div class="page-content">
+                <div class="module-header">
+                    <!-- Ikon: Atom/Lab -->
+                    <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><path d="M12 2a10 10 0 1 0 5.6 1.8"></path><path d="M12 22a10 10 0 0 1-5.6-18.2"></path><path d="M12 2a10 10 0 0 1 5.6 18.2"></path><path d="M12 22a10 10 0 1 0-5.6-1.8"></path></svg>
+                    <h1>SCI-LAB</h1>
+                    <p>Ruang penalaran ilmiah dan wawasan eksperimental.</p>
+                </div>
+                
+                <div class="glass-card feature-card" data-action="load-list" data-key="sciLab-belajarTopics">
+                    <div class="feature-card-info">
+                        <h3>Konsep & Simulasi</h3>
+                        <p>Memahami Hubungan Sebab-Akibat</p>
+                    </div>
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                
+                <div class="glass-card feature-card" data-action="load-list" data-key="sciLab-latihanTopics">
+                    <div class="feature-card-info">
+                        <h3>Latihan Berbasis Kasus</h3>
+                        <p>Menafsirkan grafik dan variabel</p>
+                    </div>
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 
+          ===== HALAMAN 7: ASK-SONAR (CHAT) =====
+        -->
+        <div class="page" id="page-ask-sonar">
+            <!-- Konten chat diisi oleh JS, header diatur oleh JS -->
+            <div id="chat-container">
+                <!-- Pesan selamat datang -->
+                <div class="chat-bubble sender-sonar">
+                    Halo! Saya SONAR-AI. Tanyakan apa saja tentang konsep Literasi, Numerasi, atau Sains yang belum kamu pahami.
+                </div>
+            </div>
+            <!-- Input bar dipisah agar bisa 'fixed' di bawah -->
+            <div id="chat-input-bar">
+                <input type="text" id="chat-input" placeholder="Ketik pertanyaanmu...">
+                <button id="chat-send-btn">
+                    <!-- Ikon: Kirim (Pesawat Kertas) -->
+                    <svg class="svg-icon" viewBox="0 0 24 24" style="stroke-width: 2.5; width: 20px; height: 20px;"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                </button>
+            </div>
+        </div>
+        
+        <!-- 
+          ===== HALAMAN 8: PROFIL & PENGATURAN =====
+        -->
+        <div class="page" id="page-profile">
+            <div class="page-content">
+                <div class="profile-header">
+                    <div id="profile-avatar">S</div>
+                    <h2 id="profile-name">Nama Siswa</h2>
+                    <p id="profile-info">SMP - Kelas 7A</p>
+                </div>
+                
+                <div class="glass-card">
+                    <h3>Preferensi Belajar</h3>
+                    <div class="setting-item">
+                        <p>Gaya Penjelasan SONAR-AI</p>
+                        <select id="setting-sonar-style" class="input-field" style="width: 130px; padding: 8px; margin-bottom: 0;">
+                            <option value="ringkas">Ringkas</option>
+                            <option value="rinci">Rinci</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <p>Animasi Transisi</p>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="setting-animation" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="glass-card">
+                    <h3>Data Aplikasi</h3>
+                    <div class="setting-item">
+                        <p>Penyimpanan Lokal</p>
+                        <span id="storage-info" style="color: var(--text-secondary)">Memeriksa...</span>
+                    </div>
+                    <button id="reset-progress-btn" class="btn btn-secondary" style="background: rgba(255, 80, 80, 0.2); border-color: rgba(255, 80, 80, 0.5); color: white; margin-top: 10px;">
+                        Reset Semua Progres
+                    </button>
+                </div>
+                
+                <button id="logout-btn" class="btn btn-secondary" style="margin-top: 20px;">
+                    Keluar (Logout)
+                </button>
+            </div>
+        </div>
+        
+        <!-- 
+          ===== HALAMAN GENERIK: DAFTAR MODUL =====
+          (Konten diisi oleh JS)
+        -->
+        <div class="page" id="page-modul-list">
+            <div class="page-content" id="modul-list-container">
+                <!-- Judul Halaman diatur oleh JS di Header -->
+                <!-- Kartu-kartu dinamis akan dimasukkan di sini oleh JS -->
+                <!-- Contoh:
+                <div class="glass-card feature-card" data-action="load-belajar" data-key="lite-read-1">
+                    <div class="feature-card-info">
+                        <h3>Teks Eksplanasi</h3>
+                        <p>Mempelajari proses dan sebab-akibat</p>
+                    </div>
+                    <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                -->
+            </div>
+        </div>
+        
+        <!-- 
+          ===== HALAMAN GENERIK: BELAJAR (KONTEN) =====
+          (Konten diisi oleh JS)
+        -->
+        <div class="page" id="page-belajar">
+            <div class="page-content">
+                <div class="content-card glass-card" id="belajar-content-card">
+                    <h2 id="belajar-title">Memuat...</h2>
+                    <div id="belajar-content">
+                        <p>Silakan tunggu...</p>
+                    </div>
+                    
+                    <div class="sonar-box" id="belajar-sonar-box">
+                        <p>
+                            <strong>
+                                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M9 12h6M9 16h6M9 8h6"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path><path d="M12 22v-2"></path><path d="M12 2v2"></path><path d="M22 12h-2"></path><path d="M4 12H2"></path></svg>
+                                Tips SONAR-AI:
+                            </strong>
+                            <span id="belajar-sonar-tip"></span>
+                        </p>
+                    </div>
+                </div>
+                <!-- Simulasi Slider (Hanya untuk SCI-LAB) -->
+                <div class="glass-card" id="belajar-simulation-container" style="display: none;">
+                    <h3>Simulasi Interaktif</h3>
+                    <p id="belajar-sim-desc">Gunakan slider di bawah ini.</p>
+                    <div class="simulation-container">
+                        <div id="sci-graph-bar"></div>
+                    </div>
+                    <label for="sci-slider" id="belajar-sim-label">Suhu (Celcius):</label>
+                    <input type="range" min="0" max="100" value="10" class="input-field" id="sci-slider" style="padding: 0; margin-top: 10px;">
+                    <div id="sci-slider-value">Suhu: 10°C</div>
+                    <div id="sci-lab-feedback" class="sonar-box" style="margin-top: 20px;">
+                        <p>
+                            <strong>
+                                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M9 12h6M9 16h6M9 8h6"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path><path d="M12 22v-2"></path><path d="M12 2v2"></path><path d="M22 12h-2"></path><path d="M4 12H2"></path></svg>
+                                Penjelasan SONAR-AI:
+                            </strong>
+                            <span id="sci-lab-feedback-text">Suhu masih rendah...</span>
+                        </p>
+                    </div>
+                </div>
+                <!-- Tombol Latihan (diisi oleh JS) -->
+                <button class="btn" id="belajar-start-latihan-btn" data-action="load-latihan" data-key="">Mulai Latihan Topik Ini</button>
+            </div>
+        </div>
+        
+        <!-- 
+          ===== HALAMAN GENERIK: LATIHAN (KUIS) =====
+          (Konten diisi oleh JS)
+        -->
+        <div class="page" id="page-latihan">
+            <div class="page-content">
+                <div class="glass-card" id="latihan-container">
+                    
+                    <!-- Bagian Soal -->
+                    <div id="latihan-question-view">
+                        <h2 id="latihan-title">Latihan: Memuat...</h2>
+                        <div class="question-container">
+                            <p class="question-text" id="latihan-question-text">...</p>
+                        </div>
+                        <div class="answer-options" id="latihan-answer-options">
+                            <!-- Opsi jawaban diisi oleh JS -->
+                            <!-- <button class="answer-option" data-index="0">A. Jawaban</button> -->
+                        </div>
+                    </div>
+                    
+                    <!-- Bagian Input Teks (untuk Numerix) -->
+                    <div id="latihan-input-view" style="display: none;">
+                         <h2 id="latihan-input-title">Latihan: Memuat...</h2>
+                         <div class="question-container">
+                            <p class="question-text" id="latihan-input-question-text">...</p>
+                         </div>
+                         <input type="number" id="latihan-input-field" class="input-field" placeholder="Masukkan jawaban angka">
+                         <button id="latihan-input-submit-btn" class="btn">Cek Jawaban</button>
+                    </div>
+                    
+                    <!-- Umpan Balik -->
+                    <div id="latihan-feedback" class="sonar-box" style="display: none;">
+                        <p>
+                            <strong>
+                                <svg class.="svg-icon" viewBox="0 0 24 24"><path d="M9 12h6M9 16h6M9 8h6"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path><path d="M12 22v-2"></path><path d="M12 2v2"></path><path d="M22 12h-2"></path><path d="M4 12H2"></path></svg>
+                                Umpan Balik SONAR-AI:
+                            </strong>
+                            <span id="latihan-feedback-text"></span>
+                        </p>
+                    </div>
+                    
+                    <!-- Tombol Lanjut -->
+                    <button class="btn" id="latihan-next-btn" style="display: none; margin-top: 15px;">Soal Berikutnya</button>
+
+                    <!-- Skor Summary -->
+                    <div id="latihan-summary-view" style="display: none;">
+                        <h2>Latihan Selesai!</h2>
+                        <p>Kamu telah menyelesaikan latihan ini.</p>
+                        <h3 id="latihan-summary-score" style="text-align: center; font-size: 28px; margin: 20px 0;">Skor Anda: 0/0</h3>
+                        <p id="latihan-summary-feedback" style="text-align: center;"></p>
+                        <button class="btn" id="latihan-finish-btn">Kembali ke Modul</button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- 
+          Navigasi Bawah
+          Selalu ada setelah login
+        -->
+        <nav id="bottom-nav">
+            <button class="nav-item active" data-navigate-to="page-navigator">
+                <!-- Ikon: Kompas (NAVIGATOR) -->
+                <svg class="svg-icon nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                <span>NAVIGATOR</span>
+            </button>
+            <button class="nav-item" data-navigate-to="page-lite-read">
+                <!-- Ikon: Buku (LITE-READ) -->
+                <svg class="svg-icon nav-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20v2H6.5A2.5 2.5 0 0 1 4 19.5z"></path><path d="M4 5h16v10H6.5A2.5 2.5 0 0 1 4 12.5V5zM4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"></path></svg>
+                <span>LITE-READ</span>
+            </button>
+            <button class="nav-item" data-navigate-to="page-numerix">
+                <!-- Ikon: Kalkulator (NUMERIX) -->
+                <svg class="svg-icon nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="8" y1="8" x2="16" y2="8"></line><line x1="8" y1="12" x2="16" y2="12"></line><line x1="8" y1="16" x2="16" y2="16"></line></svg>
+                <span>NUMERIX</span>
+            </button>
+            <button class="nav-item" data-navigate-to="page-sci-lab">
+                <!-- Ikon: Atom (SCI-LAB) -->
+                <svg class="svg-icon nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><path d="M12 2a10 10 0 1 0 5.6 1.8"></path><path d="M12 22a10 10 0 0 1-5.6-18.2"></path><path d="M12 2a10 10 0 0 1 5.6 18.2"></path><path d="M12 22a10 10 0 1 0-5.6-1.8"></path></svg>
+                <span>SCI-LAB</span>
+            </button>
+            <button class="nav-item" data-navigate-to="page-ask-sonar">
+                <!-- Ikon: Chat (ASK-SONAR) -->
+                <svg class="svg-icon nav-icon" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                <span>ASK-SONAR</span>
+            </button>
+        </nav>
+        
+    </div>
+
+    <script>
+        // === LITERA-OFF JavaScript (100% Offline) ===
+        // === Versi 2.0 - Dynamic Content Engine ===
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // ===============================================
+            // === DATABASE KONTEN OFFLINE ===
+            // ===============================================
+            const AppDatabase = {
+                
+                // === LITE-READ ===
+                'liteRead-belajarTopics': {
+                    title: 'Belajar Literasi',
+                    items: [
+                        { title: 'Teks Eksplanasi', description: 'Memahami proses dan sebab-akibat', action: 'load-belajar', key: 'lr-bel-1' },
+                        { title: 'Teks Naratif', description: 'Struktur cerita dan alur', action: 'load-belajar', key: 'lr-bel-2' },
+                        { title: 'Menemukan Ide Pokok', description: 'Inti dari sebuah paragraf', action: 'load-belajar', key: 'lr-bel-3' },
+                        { title: 'Kalimat Efektif', description: 'Menyusun kalimat yang jelas', action: 'load-belajar', key: 'lr-bel-4' },
+                        { title: 'Membaca Infografik', description: 'Memahami data visual', action: 'load-belajar', key: 'lr-bel-5' },
+                    ]
+                },
+                'liteRead-latihanTopics': {
+                    title: 'Latihan Literasi',
+                    items: [
+                        { title: 'Kuis Ide Pokok', description: '5 Soal latihan ide pokok', action: 'load-latihan', key: 'lr-kuis-1' },
+                        { title: 'Kuis Teks Eksplanasi', description: '5 Soal pemahaman teks', action: 'load-latihan', key: 'lr-kuis-2' },
+                    ]
+                },
+                'liteRead-eksplorasiTopics': {
+                     title: 'Eksplorasi Literasi',
+                     items: [
+                        { title: 'Analisis Tabel', description: 'Membaca data tabel kependudukan', action: 'load-belajar', key: 'lr-eks-1' },
+                        { title: 'Analisis Diagram Batang', description: 'Data curah hujan', action: 'load-belajar', key: 'lr-eks-2' },
+                     ]
+                },
+
+                // === NUMERIX ===
+                'numerix-belajarTopics': {
+                    title: 'Belajar Numerasi',
+                    items: [
+                        { title: 'Konsep Persentase', description: 'Menghitung diskon dan bunga', action: 'load-belajar', key: 'num-bel-1' },
+                        { title: 'Perbandingan (Rasio)', description: 'Senilai dan berbalik nilai', action: 'load-belajar', key: 'num-bel-2' },
+                        { title: 'Aritmetika Sosial', description: 'Untung, Rugi, Bruto, Netto', action: 'load-belajar', key: 'num-bel-3' },
+                        { title: 'Pola Bilangan', description: 'Memprediksi suku berikutnya', action: 'load-belajar', key: 'num-bel-4' },
+                        { title: 'Skala dan Jarak', description: 'Membaca peta dan denah', action: 'load-belajar', key: 'num-bel-5' },
+                    ]
+                },
+                'numerix-latihanTopics': {
+                    title: 'Latihan Numerasi',
+                    items: [
+                        { title: 'Kuis Aritmetika Sosial', description: '5 Soal cerita (input angka)', action: 'load-latihan', key: 'num-kuis-1' },
+                        { title: 'Kuis Perbandingan', description: '5 Soal pilihan ganda', action: 'load-latihan', key: 'num-kuis-2' },
+                    ]
+                },
+                'numerix-rumus': {
+                    title: 'Bank Rumus',
+                    isRumus: true, // Tanda khusus untuk rendering
+                    items: [
+                        { title: 'Kecepatan', formula: 'Jarak / Waktu', description: 'Menghitung kecepatan rata-rata.' },
+                        { title: 'Luas Lingkaran', formula: 'π * r * r', description: 'π (pi) = 22/7 atau 3.14' },
+                        { title: 'Volume Kubus', formula: 'Sisi * Sisi * Sisi', description: 'Menghitung isi kubus.' },
+                        { title: 'Persen Untung', formula: '(Untung / Harga Beli) * 100%', description: 'Mencari persentase keuntungan.' },
+                        { title: 'Skala', formula: 'Jarak Peta / Jarak Sebenarnya', description: 'Perbandingan pada peta.' },
+                    ]
+                },
+                
+                // === SCI-LAB ===
+                'sciLab-belajarTopics': {
+                    title: 'Belajar Sains',
+                    items: [
+                        { title: 'Suhu dan Laju Reaksi', description: 'Simulasi interaktif', action: 'load-belajar', key: 'sci-bel-1' },
+                        { title: 'Gaya dan Gerak', description: 'Hukum Newton', action: 'load-belajar', key: 'sci-bel-2' },
+                        { title: 'Perubahan Wujud Zat', description: 'Mencair, Membeku, Menguap', action: 'load-belajar', key: 'sci-bel-3' },
+                        { title: 'Listrik Statis', description: 'Interaksi muatan', action: 'load-belajar', key: 'sci-bel-4' },
+                        { title: 'Fotosintesis', description: 'Proses pada tumbuhan', action: 'load-belajar', key: 'sci-bel-5' },
+                    ]
+                },
+                'sciLab-latihanTopics': {
+                     title: 'Latihan Sains',
+                     items: [
+                        { title: 'Kuis Gaya dan Gerak', description: '5 Soal pemahaman konsep', action: 'load-latihan', key: 'sci-kuis-1' },
+                        { title: 'Kuis Fotosintesis', description: '5 Soal proses & variabel', action: 'load-latihan', key: 'sci-kuis-2' },
+                     ]
+                },
+
+                // ===============================================
+                // === BANK KONTEN (PAGE-BELAJAR) ===
+                // ===============================================
+                content: {
+                    // Lite-Read
+                    'lr-bel-1': {
+                        title: 'Teks Eksplanasi',
+                        content: `<p>Teks eksplanasi adalah teks yang menjelaskan <strong>proses</strong> terjadinya suatu fenomena alam atau sosial.</p>
+                                  <p>Struktur umumnya adalah:</p>
+                                  <ol>
+                                    <li><strong>Pernyataan Umum:</strong> Pengenalan fenomena.</li>
+                                    <li><strong>Urutan Sebab-Akibat:</strong> Penjelasan rinci proses, mengapa dan bagaimana itu terjadi.</li>
+                                    <li><strong>Interpretasi:</strong> Kesimpulan (opsional).</li>
+                                  </ol>`,
+                        sonarTip: "Fokus pada kata hubung kausalitas (sebab, karena, akibatnya) dan kronologis (kemudian, setelah itu). Itu kunci alur logisnya!",
+                        latihanKey: 'lr-kuis-2'
+                    },
+                    'lr-bel-2': {
+                        title: 'Teks Naratif',
+                        content: `<p>Teks naratif adalah cerita yang memiliki alur (plot) yang jelas.</p>
+                                  <p>Strukturnya meliputi:</p>
+                                  <ul>
+                                    <li><strong>Orientasi:</strong> Pengenalan tokoh, waktu, dan tempat.</li>
+                                    <li><strong>Komplikasi:</strong> Munculnya masalah atau konflik.</li>
+                                    <li><strong>Resolusi:</strong> Penyelesaian masalah.</li>
+                                    <li><strong>Koda:</strong> Amanat (opsional).</li>
+                                  </ul>`,
+                        sonarTip: "Saat membaca narasi, tanyakan: Siapa tokohnya? Apa masalahnya? Bagaimana selesai? Apa pesan moralnya?",
+                        latihanKey: null
+                    },
+                    'lr-bel-3': {
+                        title: 'Menemukan Ide Pokok',
+                        content: `<p>Ide pokok (gagasan utama) adalah inti dari apa yang dibahas dalam satu paragraf.</p>
+                                  <p>Cara menemukan:</p>
+                                  <ol>
+                                    <li>Baca seluruh paragraf dengan cermat.</li>
+                                    <li>Identifikasi kalimat utama. Kalimat lain adalah penjelas.</li>
+                                    <li>Kalimat utama bisa di awal (deduktif), akhir (induktif), atau campuran.</li>
+                                  </ol>`,
+                        sonarTip: "Tanyakan: Paragraf ini sedang membicarakan apa? Jawaban singkatnya itulah ide pokok.",
+                        latihanKey: 'lr-kuis-1'
+                    },
+                    'lr-bel-4': { 
+                        title: 'Kalimat Efektif', 
+                        content: `<p>Kalimat efektif adalah kalimat yang singkat, padat, jelas, dan mudah dipahami maknanya.</p>
+                                  <p><strong>Syarat:</strong></p>
+                                  <ul>
+                                      <li><strong>Logis:</strong> Masuk akal.</li>
+                                      <li><strong>Hemat:</strong> Tidak boros kata (contoh: "para siswa-siswa" salah, "para siswa" atau "siswa-siswa" benar).</li>
+                                      <li><strong>Jelas:</strong> Struktur S-P-O-K jelas.</li>
+                                      <li><strong>Tidak Ambigu:</strong> Tidak bermakna ganda.</li>
+                                  </ul>
+                                  <p><strong>Contoh Tidak Efektif:</strong> Kepada Bapak Kepala Sekolah, waktu dan tempat kami persilakan.</p>
+                                  <p><strong>Contoh Efektif:</strong> Kepada Bapak Kepala Sekolah, kami persilakan untuk menyampaikan pidato.</p>`, 
+                        sonarTip: 'Singkat, jelas, dan tidak ambigu adalah kunci kalimat efektif.', 
+                        latihanKey: null 
+                    },
+                    'lr-bel-5': { 
+                        title: 'Membaca Infografik', 
+                        content: `<p>Infografik adalah visualisasi data atau informasi.</p>
+                                  <p><strong>Cara Membaca:</strong></p>
+                                  <ol>
+                                      <li><strong>Baca Judul:</strong> Pahami topik utamanya.</li>
+                                      <li><strong>Pindai (Scan) Keseluruhan:</strong> Lihat alur bacanya (biasanya dari atas ke bawah atau kiri ke kanan).</li>
+                                      <li><strong>Perhatikan Ikon dan Legenda:</strong> Pahami arti simbol atau warna.</li>
+                                      <li><strong>Temukan Data Utama:</strong> Cari angka atau poin-poin penting.</li>
+                                      <li><strong>Simpulkan:</strong> Apa pesan utama yang ingin disampaikan?</li>
+                                  </ol>`, 
+                        sonarTip: 'Jangan hanya lihat gambar, perhatikan judul, legenda, dan sumber data pada infografik.', 
+                        latihanKey: 'lr-eks-2' // Menggunakan kuis diagram
+                    },
+                    'lr-eks-1': { 
+                        title: 'Analisis Tabel', 
+                        content: `Perhatikan tabel data kependudukan fiktif berikut:
+                                  <table border="1" style="width: 100%; color: var(--text-secondary); border-collapse: collapse; margin-top: 10px;">
+                                      <tr style="background: var(--glass-bg);">
+                                          <th style="padding: 5px;">Kecamatan</th>
+                                          <th style="padding: 5px;">Laki-laki</th>
+                                          <th style="padding: 5px;">Perempuan</th>
+                                          <th style="padding: 5px;">Total</th>
+                                      </tr>
+                                      <tr>
+                                          <td style="padding: 5px;">A</td>
+                                          <td style="padding: 5px;">5.200</td>
+                                          <td style="padding: 5px;">4.800</td>
+                                          <td style="padding: 5px;">10.000</td>
+                                      </tr>
+                                      <tr>
+                                          <td style="padding: 5px;">B</td>
+                                          <td style="padding: 5px;">6.000</td>
+                                          <td style="padding: 5px;">6.100</td>
+                                          <td style="padding: 5px;">12.100</td>
+                                      </tr>
+                                      <tr>
+                                          <td style="padding: 5px;">C</td>
+                                          <td style="padding: 5px;">4.500</td>
+                                          <td style="padding: 5px;">4.600</td>
+                                          <td style="padding: 5px;">9.100</td>
+                                      </tr>
+                                  </table>
+                                  <p style="margin-top: 10px;">Dari tabel ini, kita bisa melihat bahwa Kecamatan B memiliki total penduduk terbanyak (12.100), dan Kecamatan A memiliki lebih banyak laki-laki daripada perempuan.</p>`, 
+                        sonarTip: 'Selalu baca judul kolom dan baris terlebih dahulu untuk memahami data apa yang disajikan.', 
+                        latihanKey: null 
+                    },
+                    'lr-eks-2': { 
+                        title: 'Analisis Diagram Batang', 
+                        content: `<p>Diagram batang menggunakan batang vertikal atau horizontal untuk menunjukkan perbandingan data.</p>
+                                  <p>Contoh: Diagram "Penjualan Buku (Senin-Jumat)".</p>
+                                  <p>Jika batang hari Senin setinggi 10, dan batang hari Selasa setinggi 20, artinya penjualan Selasa dua kali lipat dari Senin.</p>
+                                  <p><strong></strong></p>`, 
+                        sonarTip: 'Bandingkan ketinggian batang untuk melihat nilai tertinggi, terendah, dan tren (apakah naik atau turun).', 
+                        latihanKey: null 
+                    },
+
+                    // Numerix
+                    'num-bel-1': {
+                        title: 'Konsep Persentase',
+                        content: `<p>Persen (%) berarti "per seratus". Ini adalah cara untuk menyatakan sebagian dari keseluruhan sebagai bagian dari 100.</p>
+                                  <p><strong>Contoh:</strong> 50% berarti 50 dari 100, atau 50/100, yang disederhanakan menjadi 1/2.</p>
+                                  <p><strong>Mencari Diskon:</strong> Diskon 20% dari Rp 100.000</p>
+                                  <p>(20 / 100) * 100.000 = Rp 20.000</p>
+                                  <p>Harga bayar = 100.000 - 20.000 = Rp 80.000</p>`,
+                        sonarTip: "Untuk mencari 20% dari 80, ubah 20% ke desimal (0.20) lalu kalikan: 0.20 * 80 = 16.",
+                        latihanKey: 'num-kuis-1'
+                    },
+                    'num-bel-2': {
+                        title: 'Perbandingan (Rasio)',
+                        content: `<p>Perbandingan senilai: Jika A naik, maka B ikut naik (Contoh: Bensin dan Jarak).</p>
+                                  <p>Perbandingan berbalik nilai: Jika A naik, maka B turun (Contoh: Pekerja dan Waktu).</p>
+                                  <p><strong>Contoh Senilai:</strong> 2 buku = 10rb. 4 buku = 20rb.</p>
+                                  <p><strong>Contoh Berbalik Nilai:</strong> 10 pekerja = 8 hari. 20 pekerja = 4 hari.</p>`,
+                        sonarTip: "Tentukan dulu ini senilai atau berbalik nilai. Jika jumlah pekerja ditambah, waktu selesai pasti lebih cepat (berbalik nilai).",
+                        latihanKey: 'num-kuis-2'
+                    },
+                    'num-bel-3': { 
+                        title: 'Aritmetika Sosial', 
+                        content: `<p>Ini adalah matematika dalam perdagangan sehari-hari.</p>
+                                  <ul>
+                                      <li><strong>Harga Beli (HB):</strong> Modal awal.</li>
+                                      <li><strong>Harga Jual (HJ):</strong> Harga saat dijual.</li>
+                                      <li><strong>Untung:</strong> Jika HJ > HB. Rumus: Untung = HJ - HB.</li>
+                                      <li><strong>Rugi:</strong> Jika HJ < HB. Rumus: Rugi = HB - HJ.</li>
+                                      <li><strong>Bruto:</strong> Berat kotor (isi + kemasan).</li>
+                                      <li><strong>Netto:</strong> Berat bersih (isi saja).</li>
+                                      <li><strong>Tara:</strong> Berat kemasan.</li>
+                                  </ul>
+                                  <p><strong>Rumus:</strong> Netto = Bruto - Tara.</p>`, 
+                        sonarTip: 'Untung terjadi jika Harga Jual > Harga Beli. Rugi jika sebaliknya.', 
+                        latihanKey: 'num-kuis-1' 
+                    },
+                    'num-bel-4': { 
+                        title: 'Pola Bilangan', 
+                        content: `<p>Pola bilangan adalah susunan angka dengan aturan tertentu.</p>
+                                  <p><strong>1. Pola Aritmetika:</strong> Memiliki beda (selisih) tetap.</p>
+                                  <p>Contoh: 2, 5, 8, 11, ... (Bedanya +3)</p>
+                                  <p>Rumus Suku ke-n: <strong>Un = a + (n-1)b</strong> (a=suku awal, b=beda)</p>
+                                  <p><strong>2. Pola Geometri:</strong> Memiliki rasio (pengali) tetap.</p>
+                                  <p>Contoh: 2, 4, 8, 16, ... (Rasionya x2)</p>
+                                  <p>Rumus Suku ke-n: <strong>Un = ar^(n-1)</strong> (a=suku awal, r=rasio)</p>`, 
+                        sonarTip: 'Cari selisih atau rasio antar suku untuk menemukan polanya.', 
+                        latihanKey: null 
+                    },
+                    'num-bel-5': { 
+                        title: 'Skala dan Jarak', 
+                        content: `<p>Skala adalah perbandingan antara Jarak Peta (Jp) dengan Jarak Sebenarnya (Js).</p>
+                                  <p>Rumus: <strong>Skala = Jp / Js</strong></p>
+                                  <p>Perhatian: Satuan harus sama (biasanya cm).</p>
+                                  <p><strong>Contoh:</strong> Skala 1 : 1.000.000</p>
+                                  <p>Artinya: 1 cm di peta = 1.000.000 cm di dunia nyata.</p>
+                                  <p>1.000.000 cm = 10.000 m = 10 km.</p>
+                                  <p>Jadi, 1 cm di peta = 10 km sebenarnya.</p>`, 
+                        sonarTip: 'Skala 1:100.000 artinya 1 cm di peta = 100.000 cm (1 km) di dunia nyata.', 
+                        latihanKey: 'num-kuis-2' 
+                    },
+                    
+                    // Sci-Lab
+                    'sci-bel-1': {
+                        title: 'Suhu dan Laju Reaksi',
+                        content: `<p>Laju reaksi adalah kecepatan suatu reaksi kimia terjadi.</p><p>Suhu adalah salah satu faktor utama. Umumnya, menaikkan suhu akan mempercepat lajunya.</p><p>Ini karena saat suhu tinggi, partikel bergerak lebih cepat dan memiliki energi lebih besar, sehingga tumbukan antar partikel yang berhasil (menghasilkan reaksi) lebih sering terjadi.</p>`,
+                        sonarTip: 'Suhu lebih tinggi = partikel bergerak lebih cepat = lebih banyak tumbukan efektif = reaksi lebih cepat!',
+                        latihanKey: null,
+                        simulation: 'suhu' // Kunci untuk memicu simulasi
+                    },
+                    'sci-bel-2': { 
+                        title: 'Gaya dan Gerak', 
+                        content: `<p>Gaya adalah tarikan atau dorongan. Gerak adalah perpindahan posisi.</p>
+                                  <p><strong>Hukum Newton I (Inersia):</strong> Benda diam akan tetap diam, benda bergerak akan tetap bergerak lurus beraturan, kecuali ada gaya luar. (Contoh: Penumpang terdorong saat mobil direm).</p>
+                                  <p><strong>Hukum Newton II:</strong> Percepatan (a) sebanding dengan Gaya (F) dan berbanding terbalik dengan massa (m). Rumus: <strong>F = m * a</strong>. (Contoh: Mendorong meja kecil lebih mudah daripada lemari besar).</p>
+                                  <p><strong>Hukum Newton III (Aksi-Reaksi):</strong> Untuk setiap aksi, ada reaksi yang sama besar dan berlawanan arah. (Contoh: Mendayung perahu ke belakang, perahu maju ke depan).</p>`, 
+                        sonarTip: 'Ingat F = m * a (Gaya = massa x percepatan). Ini adalah inti Hukum Newton II.', 
+                        latihanKey: 'sci-kuis-1' 
+                    },
+                    'sci-bel-3': { 
+                        title: 'Perubahan Wujud Zat', 
+                        content: `<p>Zat dapat berubah wujud (Padat, Cair, Gas) jika menerima atau melepaskan kalor (panas).</p>
+                                  <p><strong></strong></p>
+                                  <ul>
+                                      <li><strong>Membutuhkan Kalor:</strong> Mencair (Padat->Cair), Menguap (Cair->Gas), Menyublim (Padat->Gas).</li>
+                                      <li><strong>Melepaskan Kalor:</strong> Membeku (Cair->Padat), Mengembun (Gas->Cair), Mengkristal (Gas->Padat).</li>
+                                  </ul>`, 
+                        sonarTip: 'Mencair (es-air) dan Menguap (air-uap) membutuhkan kalor (panas). Membeku dan Mengembun melepaskan kalor.', 
+                        latihanKey: null 
+                    },
+                    'sci-bel-4': { 
+                        title: 'Listrik Statis', 
+                        content: `<p>Listrik statis adalah ketidakseimbangan muatan listrik pada permukaan benda. Muatan ini *diam* (statis).</p>
+                                  <p>Partikel: Proton (Positif, +), Elektron (Negatif, -).</p>
+                                  <p>Benda netral jika jumlah proton = elektron.</p>
+                                  <p><strong>Contoh:</strong> Penggaris plastik digosok ke rambut. Elektron dari rambut pindah ke penggaris. Penggaris jadi bermuatan negatif, rambut jadi positif.</p>
+                                  <p><strong>Interaksi:</strong> Muatan sejenis (misal + dan +) akan tolak-menolak. Muatan beda jenis (+ dan -) akan tarik-menarik.</p>`, 
+                        sonarTip: 'Muatan sejenis (positif-positif) akan tolak-menolak. Muatan beda jenis (positif-negatif) akan tarik-menarik.', 
+                        latihanKey: null 
+                    },
+                    'sci-bel-5': { 
+                        title: 'Fotosintesis', 
+                        content: `<p>Fotosintesis adalah proses tumbuhan (terutama yang berdaun hijau) membuat makanannya sendiri (glukosa).</p>
+                                  <p>Proses ini terjadi di kloroplas (mengandung klorofil/zat hijau daun).</p>
+                                  <p><strong>Bahan yang Dibutuhkan:</strong></p>
+                                  <ul>
+                                      <li>Karbon Dioksida (CO2) - dari udara</li>
+                                      <li>Air (H2O) - dari tanah</li>
+                                      <li>Cahaya Matahari - sebagai energi</li>
+                                  </ul>
+                                  <p><strong>Hasil:</strong></p>
+                                  <ul>
+                                      <li>Glukosa (C6H12O6) - makanan tumbuhan</li>
+                                      <li>Oksigen (O2) - dilepas ke udara</li>
+                                  </ul>`, 
+                        sonarTip: 'Rumus sederhananya: CO2 + H2O + Cahaya -> Glukosa + Oksigen. Terjadi di klorofil.', 
+                        latihanKey: 'sci-kuis-2' 
+                    },
+                },
+
+                // ===============================================
+                // === BANK KUIS (PAGE-LATIHAN) ===
+                // ===============================================
+                quiz: {
+                    'lr-kuis-1': {
+                        title: 'Kuis Ide Pokok',
+                        type: 'mcq', // Multiple Choice
+                        questions: [
+                            {
+                                text: "Gerhana bulan terjadi ketika sebagian atau keseluruhan penampang bulan tertutup oleh bayangan bumi. Hal itu terjadi bila bumi berada di antara matahari dan bulan pada satu garis lurus yang sama. Sinar matahari tidak dapat mencapai bulan karena terhalangi oleh bumi. Apa ide pokok paragraf di atas?",
+                                options: ["Gerhana bulan adalah fenomena alam.", "Proses terjadinya gerhana bulan.", "Bumi menghalangi sinar matahari.", "Matahari, bumi, dan bulan segaris."],
+                                correct: 1,
+                                feedback: "Tepat! Seluruh paragraf menjelaskan bagaimana gerhana bulan bisa terjadi."
+                            },
+                            {
+                                text: "Taman Nasional Komodo (TN Komodo) merupakan kawasan konservasi yang luar biasa. Terletak di antara Pulau Sumbawa dan Flores, taman ini adalah habitat asli reptil raksasa, komodo. Selain komodo, perairan di sekitarnya juga menyimpan keindahan bawah laut yang menakjubkan dengan ratusan jenis terumbu karang dan ikan. Apa ide pokok paragraf tersebut?",
+                                options: ["Lokasi TN Komodo.", "Keistimewaan TN Komodo.", "Habitat asli komodo.", "Keindahan bawah laut TN Komodo."],
+                                correct: 1,
+                                feedback: "Benar! 'Keistimewaan' mencakup komodo (kalimat 2) dan bawah laut (kalimat 3)."
+                            },
+                            { 
+                                text: "Madu adalah cairan manis yang dihasilkan lebah. Sejak lama, madu digunakan sebagai obat tradisional. Madu terbukti mengandung banyak antioksidan yang baik untuk melawan radikal bebas. Selain itu, madu juga bersifat antibakteri sehingga baik untuk luka. Apa ide pokok paragraf ini?", 
+                                options: ["Madu dihasilkan lebah.", "Madu adalah cairan manis.", "Manfaat madu bagi kesehatan.", "Madu mengandung antioksidan."], 
+                                correct: 2, 
+                                feedback: "Tepat! Kalimat pertama adalah pengenalan, sisanya menjelaskan berbagai manfaat madu." 
+                            },
+                            { 
+                                text: "Penggunaan gawai (gadget) pada anak harus diawasi. Di satu sisi, gawai bisa menjadi sumber belajar yang interaktif. Namun di sisi lain, paparan layar berlebih dan konten negatif bisa berdampak buruk bagi perkembangan anak. Apa ide pokok paragraf ini?", 
+                                options: ["Gawai adalah sumber belajar.", "Gawai berdampak buruk.", "Dampak ganda gawai pada anak.", "Cara mengawasi anak bermain gawai."], 
+                                correct: 2, 
+                                feedback: "Benar! Paragraf ini membahas dua sisi (dampak baik dan buruk) dari gawai, yang dirangkum sebagai 'dampak ganda'." 
+                            },
+                            { 
+                                text: "Hujan adalah proses presipitasi air dari atmosfer ke permukaan bumi. Proses ini dimulai dari evaporasi (penguapan) air laut oleh matahari. Uap air ini naik dan membentuk awan (kondensasi). Ketika awan sudah jenuh, butir-butir air akan jatuh sebagai hujan. Apa ide pokok paragagraf ini?", 
+                                options: ["Hujan adalah presipitasi.", "Proses terjadinya hujan.", "Evaporasi air laut.", "Awan jenuh menyebabkan hujan."], 
+                                correct: 1, 
+                                feedback: "Tepat! Paragraf ini menjelaskan alur atau proses dari evaporasi hingga menjadi hujan." 
+                            }
+                        ]
+                    },
+                    'lr-kuis-2': {
+                        title: 'Kuis Teks Eksplanasi',
+                        type: 'mcq',
+                        questions: [
+                            { text: "Apa tujuan utama dari teks eksplanasi?", options: ["Menceritakan kisah", "Menjelaskan proses", "Membujuk pembaca", "Menggambarkan objek"], correct: 1, feedback: "Tepat, eksplanasi fokus pada 'bagaimana' atau 'mengapa' sesuatu terjadi." },
+                            { 
+                                text: "Struktur teks eksplanasi yang benar adalah...", 
+                                options: ["Orientasi, Komplikasi, Resolusi", "Tesis, Argumen, Rekomendasi", "Pernyataan Umum, Urutan Sebab-Akibat, Interpretasi", "Deskripsi Umum, Deskripsi Bagian"], 
+                                correct: 2, 
+                                feedback: "Benar! Teks eksplanasi menjelaskan fenomena secara runut mulai dari pengenalan umum, lalu proses sebab-akibatnya." 
+                            },
+                            { 
+                                text: "Kata hubung yang paling sering digunakan dalam teks eksplanasi adalah...", 
+                                options: ["Kata hubung kausalitas (karena, sebab, akibatnya)", "Kata hubung perbandingan (seperti, bagaikan)", "Kata perintah (jangan, ambilkan)", "Kata ganti orang (dia, mereka)"], 
+                                correct: 0, 
+                                feedback: "Tepat! Karena fokusnya menjelaskan proses 'sebab-akibat'." 
+                            },
+                            { 
+                                text: "Bagian yang berisi pengenalan awal tentang fenomena yang dibahas disebut...", 
+                                options: ["Interpretasi", "Urutan Sebab-Akibat", "Pernyataan Umum", "Koda"], 
+                                correct: 2, 
+                                feedback: "Benar, Pernyataan Umum adalah pembuka yang mengenalkan topik." 
+                            },
+                            { 
+                                text: "Paragraf yang menjelaskan 'Bagaimana tsunami terjadi' atau 'Mengapa pelangi muncul' adalah bagian dari...", 
+                                options: ["Interpretasi", "Urutan Sebab-Akibat", "Pernyataan Umum", "Resolusi"], 
+                                correct: 1, 
+                                feedback: "Tepat! Ini adalah inti dari teks eksplanasi, yaitu menjelaskan prosesnya." 
+                            }
+                        ]
+                    },
+                    'num-kuis-1': {
+                        title: 'Kuis Aritmetika Sosial',
+                        type: 'input', // Input Angka
+                        questions: [
+                            {
+                                text: "Sebuah toko memberi diskon 30% untuk baju seharga Rp 200.000. Berapa harga baju setelah diskon? (Tulis angka saja, misal: 150000)",
+                                correct: 140000,
+                                feedback: {
+                                    correct: "Benar! Diskonnya 30% x 200.000 = 60.000. Harga akhir 200.000 - 60.000 = 140.000.",
+                                    wrong: "Belum tepat. Hitung diskonnya dulu (30/100 * 200.000), lalu kurangkan dari harga awal. Jawaban benar: 140000.",
+                                    "60000": "Hampir! 60.000 adalah jumlah diskonnya, bukan harga akhir." // Feedback khusus
+                                }
+                            },
+                            { 
+                                text: "Andi membeli sepeda seharga Rp 1.000.000 dan menjualnya lagi seharga Rp 1.200.000. Berapa untung yang Andi dapat? (Tulis angka saja)", 
+                                correct: 200000, 
+                                feedback: { correct: "Benar! Untung = Harga Jual - Harga Beli = 1.200.000 - 1.000.000 = 200.000.", wrong: "Belum tepat. Untung = Harga Jual - Harga Beli. Jawaban benar: 200000." } 
+                            },
+                            { 
+                                text: "Pak Budi membeli 1 karung beras Bruto 100 kg dengan Tara 2%. Berapa kg Netto beras tersebut? (Tulis angka saja)", 
+                                correct: 98, 
+                                feedback: { correct: "Benar! Tara = 2% x 100 kg = 2 kg. Netto = Bruto - Tara = 100 - 2 = 98 kg.", wrong: "Belum tepat. Cari dulu berat Tara (2% dari 100kg), lalu kurangkan dari Bruto. Jawaban benar: 98." } 
+                            },
+                            { 
+                                text: "Sebuah toko menjual barang seharga Rp 80.000. Ternyata toko itu rugi 20% dari harga belinya. Berapa harga beli barang tersebut? (Tulis angka saja)", 
+                                correct: 100000, 
+                                feedback: { correct: "Benar! Harga Jual (80.000) adalah 100% - 20% = 80% dari Harga Beli. Maka Harga Beli = 80.000 / 80% = 80.000 / 0.8 = 100.000.", wrong: "Agak sulit ya. Harga Jual (80.000) adalah sisa 80% dari Harga Beli. Jadi Harga Beli = 80.000 / 0.8 = 100.000." } 
+                            },
+                            { 
+                                text: "Harga beli barang Rp 50.000. Jika ingin untung 10%, berapa harga jualnya? (Tulis angka saja)", 
+                                correct: 55000, 
+                                feedback: { correct: "Benar! Untung = 10% x 50.000 = 5.000. Harga Jual = Harga Beli + Untung = 50.000 + 5.000 = 55.000.", wrong: "Belum tepat. Cari dulu untungnya (10% dari 50.000), lalu tambahkan ke harga beli. Jawaban benar: 55000." } 
+                            },
+                        ]
+                    },
+                    'num-kuis-2': {
+                        title: 'Kuis Perbandingan',
+                        type: 'mcq',
+                        questions: [
+                            { text: "Sebuah mobil perlu 5 liter bensin untuk 60 km. Jika bensin ada 30 liter, berapa jaraknya?", options: ["300 km", "360 km", "180 km", "400 km"], correct: 1, feedback: "Ini perbandingan senilai. 30 liter adalah 6x lipat dari 5 liter, jadi jaraknya 6 x 60 km = 360 km." },
+                            { 
+                                text: "Sebuah proyek selesai 12 hari oleh 10 pekerja. Agar selesai dalam 8 hari, berapa pekerja tambahan yang dibutuhkan?", 
+                                options: ["15 pekerja", "5 pekerja", "8 pekerja", "12 pekerja"], 
+                                correct: 1, 
+                                feedback: "Perbandingan berbalik nilai. (12 hari x 10 pekerja) = (8 hari x P). P = 120 / 8 = 15 pekerja. Yang ditanya 'tambahan', jadi 15 - 10 = 5 pekerja." 
+                            },
+                            { 
+                                text: "Perbandingan uang Ali dan Budi adalah 2 : 3. Jumlah uang mereka Rp 50.000. Berapa uang Ali?", 
+                                options: ["Rp 20.000", "Rp 30.000", "Rp 25.000", "Rp 10.000"], 
+                                correct: 0, 
+                                feedback: "Total perbandingan = 2+3 = 5. Uang Ali = (2/5) * 50.000 = 20.000." 
+                            },
+                            { 
+                                text: "Skala peta 1 : 2.000.000. Jarak kota A ke B di peta adalah 4 cm. Berapa jarak sebenarnya?", 
+                                options: ["8 km", "80 km", "800 km", "20 km"], 
+                                correct: 1, 
+                                feedback: "Jarak Sebenarnya = Jarak Peta / Skala = 4 cm / (1/2.000.000) = 8.000.000 cm. 8.000.000 cm = 80.000 m = 80 km." 
+                            },
+                            { 
+                                text: "Untuk membuat 10 kue, dibutuhkan 500 gram gula. Jika Ibu ingin membuat 30 kue, berapa gula yang dibutuhkan?", 
+                                options: ["1 kg", "1.5 kg", "2 kg", "1000 gram"], 
+                                correct: 1, 
+                                feedback: "Perbandingan senilai. 30 kue adalah 3x lipat dari 10 kue. Maka gula = 3 x 500 gram = 1500 gram atau 1.5 kg." 
+                            }
+                        ]
+                    },
+                    'sci-kuis-1': {
+                        title: 'Kuis Gaya dan Gerak',
+                        type: 'mcq',
+                        questions: [
+                            { text: "Mobil yang direm mendadak membuat penumpang terdorong ke depan. Ini contoh Hukum...", options: ["Newton I (Kelembaman)", "Newton II (F=ma)", "Newton III (Aksi-Reaksi)", "Gaya Gesek"], correct: 0, feedback: "Tepat! Hukum I Newton (Kelembaman) menyatakan benda cenderung mempertahankan keadaannya (diam atau bergerak)." },
+                            { 
+                                text: "Mendorong lemari besar lebih sulit daripada mendorong meja kecil. Hal ini sesuai dengan Hukum...", 
+                                options: ["Newton I", "Newton II", "Newton III", "Gravitasi"], 
+                                correct: 1, 
+                                feedback: "Benar! Hukum II (F=ma). Lemari punya massa (m) lebih besar, jadi butuh gaya (F) lebih besar untuk percepatan (a) yang sama." 
+                            },
+                            { 
+                                text: "Saat kita mendayung perahu, dayungan ke belakang (aksi) membuat perahu maju ke depan (reaksi). Ini contoh Hukum...", 
+                                options: ["Newton I", "Newton II", "Newton III", "Gaya Apung"], 
+                                correct: 2, 
+                                feedback: "Tepat! Ini adalah contoh Aksi-Reaksi (Hukum Newton III)." 
+                            },
+                            { 
+                                text: "Satuan internasional (SI) untuk Gaya adalah...", 
+                                options: ["Kilogram (kg)", "Meter/detik (m/s)", "Newton (N)", "Joule (J)"], 
+                                correct: 2, 
+                                feedback: "Benar! Satuan Gaya adalah Newton (N), untuk menghormati Sir Isaac Newton." 
+                            },
+                            { 
+                                text: "Sebuah benda bermassa 10 kg didorong dengan percepatan 2 m/s². Berapa gaya (F) yang dibutuhkan?", 
+                                options: ["5 N", "12 N", "0.2 N", "20 N"], 
+                                correct: 3, 
+                                feedback: "Tepat! Menggunakan rumus Hukum Newton II: F = m x a = 10 kg x 2 m/s² = 20 N." 
+                            }
+                        ]
+                    },
+                     'sci-kuis-2': {
+                        title: 'Kuis Fotosintesis',
+                        type: 'mcq',
+                        questions: [
+                            { text: "Apa yang dihasilkan oleh proses fotosintesis?", options: ["CO2 dan Air", "Glukosa dan Oksigen", "Cahaya dan Klorofil", "Air dan Oksigen"], correct: 1, feedback: "Benar. Tumbuhan menghasilkan Glukosa (makanan) dan Oksigen (yang kita hirup)." },
+                            { 
+                                text: "Di bagian mana fotosintesis utamanya terjadi?", 
+                                options: ["Akar", "Batang", "Daun (Klorofil)", "Bunga"], 
+                                correct: 2, 
+                                feedback: "Tepat! Fotosintesis terjadi di kloroplas, yang paling banyak terdapat di daun." 
+                            },
+                            { 
+                                text: "Gas yang diserap oleh tumbuhan dari udara untuk fotosintesis adalah...", 
+                                options: ["Oksigen (O2)", "Karbon Dioksida (CO2)", "Nitrogen (N2)", "Hidrogen (H2)"], 
+                                correct: 1, 
+                                feedback: "Benar! Tumbuhan 'bernapas' menyerap CO2 dan melepaskan O2 saat fotosintesis." 
+                            },
+                            { 
+                                text: "Semua di bawah ini dibutuhkan untuk fotosintesis, KECUALI...", 
+                                options: ["Air (H2O)", "Cahaya Matahari", "Karbon Dioksida (CO2)", "Oksigen (O2)"], 
+                                correct: 3, 
+                                feedback: "Tepat! Oksigen (O2) adalah *hasil* dari fotosintesis, bukan bahan yang dibutuhkan." 
+                            },
+                            { 
+                                text: "Zat hijau daun yang berfungsi menangkap energi cahaya matahari disebut...", 
+                                options: ["Stomata", "Kloroplas", "Klorofil", "Xilem"], 
+                                correct: 2, 
+                                feedback: "Benar! Klorofil adalah pigmen hijau di dalam kloroplas yang menangkap cahaya." 
+                            }
+                        ]
+                    }
+                }
+            };
+            
+            // ===============================================
+            // === APLIKASI INTI (LOGIC) ===
+            // ===============================================
+            const App = {
+                // Konfigurasi Awal
+                config: {
+                    dbUserKey: 'LITERA_USER',
+                    dbProgressKey: 'LITERA_PROGRESS',
+                },
+                
+                // Penyimpanan State Aplikasi
+                state: {
+                    currentUser: null,
+                    currentPage: 'page-splash',
+                    pageHistory: [], // Untuk navigasi 'kembali'
+                    progress: {
+                        liteRead: { level: 1, percent: 0, weakness: 'ide pokok' },
+                        numerix: { level: 1, percent: 0, weakness: 'persen' },
+                        sciLab: { level: 1, percent: 0, weakness: 'variabel' },
+                    },
+                    
+                    // State untuk Kuis Dinamis
+                    currentQuizKey: null,
+                    currentQuestionIndex: 0,
+                    currentQuizScore: 0,
+                },
+                
+                // Database Konten
+                db: AppDatabase,
+                
+                // Cache Elemen DOM
+                dom: {
+                    appContainer: document.getElementById('app-container'),
+                    globalHeader: document.getElementById('global-header'),
+                    headerTitle: document.getElementById('header-title'),
+                    backButton: document.getElementById('back-button'),
+                    profileIcon: document.getElementById('profile-icon'),
+                    bottomNav: document.getElementById('bottom-nav'),
+                    
+                    // Halaman
+                    pages: document.querySelectorAll('.page'),
+                    pageSplash: document.getElementById('page-splash'),
+                    pageLogin: document.getElementById('page-login'),
+                    pageNavigator: document.getElementById('page-navigator'),
+                    pageProfile: document.getElementById('page-profile'),
+                    pageAskSonar: document.getElementById('page-ask-sonar'),
+                    
+                    // Halaman Generik
+                    pageModulList: document.getElementById('page-modul-list'),
+                    modulListContainer: document.getElementById('modul-list-container'),
+                    pageBelajar: document.getElementById('page-belajar'),
+                    belajarContentCard: document.getElementById('belajar-content-card'),
+                    belajarTitle: document.getElementById('belajar-title'),
+                    belajarContent: document.getElementById('belajar-content'),
+                    belajarSonarBox: document.getElementById('belajar-sonar-box'),
+                    belajarSonarTip: document.getElementById('belajar-sonar-tip'),
+                    belajarStartLatihanBtn: document.getElementById('belajar-start-latihan-btn'),
+                    belajarSimContainer: document.getElementById('belajar-simulation-container'),
+                    
+                    pageLatihan: document.getElementById('page-latihan'),
+                    latihanQuestionView: document.getElementById('latihan-question-view'),
+                    latihanTitle: document.getElementById('latihan-title'),
+                    latihanQuestionText: document.getElementById('latihan-question-text'),
+                    latihanAnswerOptions: document.getElementById('latihan-answer-options'),
+                    latihanInputView: document.getElementById('latihan-input-view'),
+                    latihanInputTitle: document.getElementById('latihan-input-title'),
+                    latihanInputQuestionText: document.getElementById('latihan-input-question-text'),
+                    latihanInputField: document.getElementById('latihan-input-field'),
+                    latihanInputSubmitBtn: document.getElementById('latihan-input-submit-btn'),
+                    latihanFeedback: document.getElementById('latihan-feedback'),
+                    latihanFeedbackText: document.getElementById('latihan-feedback-text'),
+                    latihanNextBtn: document.getElementById('latihan-next-btn'),
+                    latihanSummaryView: document.getElementById('latihan-summary-view'),
+                    latihanSummaryScore: document.getElementById('latihan-summary-score'),
+                    latihanSummaryFeedback: document.getElementById('latihan-summary-feedback'),
+                    latihanFinishBtn: document.getElementById('latihan-finish-btn'),
+                    
+                    // Splash
+                    splashStartBtn: document.getElementById('splash-start-btn'),
+                    
+                    // Login
+                    loginBtn: document.getElementById('login-btn'),
+                    loginName: document.getElementById('login-name'),
+                    loginJenjang: document.getElementById('login-jenjang'),
+                    loginKelas: document.getElementById('login-kelas'),
+                    tosCheckbox: document.getElementById('tos-checkbox'),
+                    
+                    // Navigator
+                    sonarRecText: document.getElementById('sonar-recommendation-text'),
+                    sonarRecBtn: document.getElementById('sonar-recommendation-action'),
+                    progressLiteRead: document.getElementById('progress-lite-read'),
+                    statsLiteReadPercent: document.getElementById('stats-lite-read-percent'),
+                    progressNumerix: document.getElementById('progress-numerix'),
+                    statsNumerixPercent: document.getElementById('stats-numerix-percent'),
+                    progressSciLab: document.getElementById('progress-sci-lab'),
+                    statsSciLabPercent: document.getElementById('stats-sci-lab-percent'),
+                    
+                    // Profil
+                    profileAvatar: document.getElementById('profile-avatar'),
+                    profileName: document.getElementById('profile-name'),
+                    profileInfo: document.getElementById('profile-info'),
+                    resetProgressBtn: document.getElementById('reset-progress-btn'),
+                    logoutBtn: document.getElementById('logout-btn'),
+                    storageInfo: document.getElementById('storage-info'),
+                    
+                    // Ask Sonar
+                    chatContainer: document.getElementById('chat-container'),
+                    chatInput: document.getElementById('chat-input'),
+                    chatSendBtn: document.getElementById('chat-send-btn'),
+                    
+                    // Simulasi Sci-Lab
+                    sciSlider: document.getElementById('sci-slider'),
+                    sciSliderValue: document.getElementById('sci-slider-value'),
+                    sciGraphBar: document.getElementById('sci-graph-bar'),
+                    sciLabFeedback: document.getElementById('sci-lab-feedback'),
+                    sciLabFeedbackText: document.getElementById('sci-lab-feedback-text'),
+                },
+
+                // --- Fungsi Inisialisasi ---
+                init() {
+                    console.log('LITERA-OFF V2.0 Mulai...');
+                    this.bindEvents();
+                    this.loadUser();
+                    
+                    if (this.state.currentUser) {
+                        console.log('Pengguna ditemukan:', this.state.currentUser.name);
+                        this.loadProgress();
+                        this.showApp(); // Langsung ke dashboard
+                    } else {
+                        console.log('Tidak ada pengguna, tampilkan splash.');
+                        this.navigate('page-splash', true); // Tampilkan splash
+                    }
+                },
+
+                // --- Pengikatan Event (Event Binding) ---
+                bindEvents() {
+                    // Splash
+                    this.dom.splashStartBtn.addEventListener('click', () => this.navigate('page-login'));
+                    
+                    // Login
+                    this.dom.loginBtn.addEventListener('click', () => this.handleLogin());
+                    
+                    // Navigasi
+                    this.dom.bottomNav.addEventListener('click', (e) => this.handleNavClick(e));
+                    this.dom.backButton.addEventListener('click', () => this.navigateBack());
+                    this.dom.profileIcon.addEventListener('click', () => this.navigate('page-profile'));
+                    
+                    // Navigasi dinamis (data-action)
+                    this.dom.appContainer.addEventListener('click', (e) => {
+                        const target = e.target.closest('[data-action]');
+                        if (target) {
+                            const action = target.dataset.action;
+                            const key = target.dataset.key;
+                            
+                            switch(action) {
+                                case 'load-list':
+                                    this.loadList(key);
+                                    break;
+                                case 'load-belajar':
+                                    this.loadBelajar(key);
+                                    break;
+                                case 'load-latihan':
+                                    this.loadLatihan(key);
+                                    break;
+                                // ... aksi lainnya bisa ditambah di sini
+                            }
+                        }
+                        
+                        // Handler navigasi statis (jika masih ada)
+                        const navTarget = e.target.closest('[data-navigate-to]');
+                        if (navTarget) {
+                            this.navigate(navTarget.dataset.navigateTo);
+                        }
+                    });
+                    
+                    // Profil
+                    this.dom.logoutBtn.addEventListener('click', () => this.handleLogout());
+                    this.dom.resetProgressBtn.addEventListener('click', (e) => this.handleResetProgress(e));
+                    
+                    // Ask Sonar
+                    this.dom.chatSendBtn.addEventListener('click', () => this.handleChatSend());
+                    this.dom.chatInput.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') this.handleChatSend();
+                    });
+                    
+                    // Latihan (Generik)
+                    this.dom.latihanAnswerOptions.addEventListener('click', (e) => {
+                        const target = e.target.closest('.answer-option');
+                        if (target) {
+                            this.handleLatihanAnswer(parseInt(target.dataset.index));
+                        }
+                    });
+                    this.dom.latihanInputSubmitBtn.addEventListener('click', () => this.handleLatihanInputAnswer());
+                    this.dom.latihanNextBtn.addEventListener('click', () => this.handleNextQuestion());
+                    this.dom.latihanFinishBtn.addEventListener('click', () => this.navigateBack());
+                    
+                    // Simulasi Sci-Lab
+                    this.dom.sciSlider.addEventListener('input', (e) => this.handleSciLabSimulation(e.target.value));
+                },
+                
+                // --- Manajemen Navigasi Halaman ---
+                navigate(pageId, isInstant = false) {
+                    const newPage = document.getElementById(pageId);
+                    if (!newPage) {
+                        console.error(`Halaman tidak ditemukan: ${pageId}`);
+                        return;
+                    }
+                    if (pageId === this.state.currentPage) return;
+
+                    const oldPage = document.getElementById(this.state.currentPage);
+                    
+                    // Tambahkan ke riwayat jika bukan navigasi 'kembali'
+                    if (oldPage && this.state.currentPage !== 'page-splash' && this.state.currentPage !== 'page-login') {
+                         if(this.state.pageHistory[this.state.pageHistory.length - 1] !== this.state.currentPage) {
+                            this.state.pageHistory.push(this.state.currentPage);
+                         }
+                    }
+                    
+                    // Terapkan kelas transisi
+                    if (oldPage) {
+                        oldPage.classList.remove('active');
+                        oldPage.classList.add('exiting-left'); // Selalu keluar ke kiri
+                        
+                        // Hapus kelas exit setelah animasi selesai
+                        setTimeout(() => oldPage.classList.remove('exiting-left'), 400);
+                    }
+                    
+                    newPage.classList.add('active');
+                    if (isInstant) {
+                        newPage.style.transition = 'none'; // Matikan transisi untuk load awal
+                        setTimeout(() => {
+                           newPage.style.transition = 'opacity 0.4s ease-in-out, visibility 0.4s ease-in-out, transform 0.4s ease-in-out';
+                        }, 50);
+                    }
+
+                    this.state.currentPage = pageId;
+                    this.updateUI(pageId);
+                    
+                    // Scroll halaman baru ke atas
+                    newPage.scrollTop = 0;
+                },
+                
+                navigateBack() {
+                    const lastPageId = this.state.pageHistory.pop();
+                    if (!lastPageId) {
+                        this.navigate('page-navigator'); // Fallback ke dashboard
+                        return;
+                    }
+                    
+                    const oldPage = document.getElementById(this.state.currentPage);
+                    const newPage = document.getElementById(lastPageId);
+
+                    if (oldPage) {
+                        oldPage.classList.remove('active');
+                        oldPage.classList.add('exiting-right'); // Keluar ke kanan (mundur)
+                        setTimeout(() => oldPage.classList.remove('exiting-right'), 400);
+                    }
+                    
+                    newPage.classList.add('active');
+                    // Paksa transisi mundur (masuk dari kiri)
+                    newPage.style.transition = 'none'; // Hapus transisi lama
+                    newPage.style.transform = 'translateX(-100%)';
+                    // Paksa reflow
+                    void newPage.offsetWidth; 
+                    
+                    newPage.style.transition = 'opacity 0.4s ease-in-out, visibility 0.4s ease-in-out, transform 0.4s ease-in-out';
+                    newPage.style.transform = 'translateX(0)';
+
+                    this.state.currentPage = lastPageId;
+                    this.updateUI(lastPageId);
+                },
+                
+                // --- Pembaruan UI (Header, Nav, dll) ---
+                updateUI(pageId, titleOverride = null) {
+                    // Atur Header
+                    const isAppPage = (pageId !== 'page-splash' && pageId !== 'page-login');
+                    this.dom.globalHeader.classList.toggle('visible', isAppPage);
+                    
+                    // Atur Judul Header
+                    const pageTitles = {
+                        'page-navigator': `Halo, ${this.state.currentUser?.name.split(' ')[0]}!`,
+                        'page-lite-read': 'LITE-READ',
+                        'page-numerix': 'NUMERIX',
+                        'page-sci-lab': 'SCI-LAB',
+                        'page-ask-sonar': 'ASK-SONAR',
+                        'page-profile': 'Profil & Pengaturan',
+                        'page-modul-list': '...', // Akan di-override
+                        'page-belajar': '...', // Akan di-override
+                        'page-latihan': '...', // Akan di-override
+                    };
+                    this.dom.headerTitle.textContent = titleOverride || pageTitles[pageId] || 'LITERA-OFF';
+                    
+                    // Atur Tombol Kembali & Ikon Profil
+                    const mainPages = ['page-navigator', 'page-lite-read', 'page-numerix', 'page-sci-lab', 'page-ask-sonar'];
+                    if (mainPages.includes(pageId)) {
+                        // Halaman tab utama
+                        if (pageId === 'page-ask-sonar') {
+                            this.dom.backButton.style.display = 'block'; // Sesuai permintaan
+                        } else {
+                            this.dom.backButton.style.display = 'none';
+                        }
+                        this.dom.profileIcon.style.display = 'block';
+                    } else if (isAppPage) {
+                        // Sub-halaman (belajar, latihan, list, profile)
+                        this.dom.backButton.style.display = 'block';
+                        this.dom.profileIcon.style.display = 'none';
+                    } else {
+                        this.dom.backButton.style.display = 'none';
+                        this.dom.profileIcon.style.display = 'none';
+                    }
+
+                    // Atur Navigasi Bawah
+                    this.dom.bottomNav.classList.toggle('visible', isAppPage && (pageId !== 'page-ask-sonar'));
+                    
+                    // Set Status Aktif Nav Bawah
+                    document.querySelectorAll('.nav-item').forEach(item => {
+                        const navTarget = item.dataset.navigateTo;
+                        // Halaman utama atau sub-halaman dari modul tsb
+                        const isModulePage = pageId.startsWith('page-') && (pageId.includes('lite-read') || pageId.includes('numerix') || pageId.includes('sci-lab'));
+                        
+                        if (navTarget === pageId) {
+                            item.classList.add('active');
+                        }
+                        // Logika untuk highlight modul saat di sub-halaman
+                        else if (navTarget === 'page-lite-read' && (pageId.includes('lite-read') || this.state.pageHistory.includes('page-lite-read'))) {
+                             item.classList.add('active');
+                        }
+                        else if (navTarget === 'page-numerix' && (pageId.includes('numerix') || this.state.pageHistory.includes('page-numerix'))) {
+                             item.classList.add('active');
+                        }
+                        else if (navTarget === 'page-sci-lab' && (pageId.includes('sci-lab') || this.state.pageHistory.includes('page-sci-lab'))) {
+                             item.classList.add('active');
+                        }
+                        else {
+                            item.classList.remove('active');
+                        }
+                    });
+                    
+                    // Update data spesifik halaman
+                    if (pageId === 'page-navigator') this.updateDashboard();
+                    if (pageId === 'page-profile') this.updateProfilePage();
+                },
+                
+                // --- Logika Halaman & Modul ---
+                
+                showApp() {
+                    this.navigate('page-navigator', true);
+                    this.updateDashboard();
+                },
+                
+                // --- Login & Data Pengguna ---
+                handleLogin() {
+                    const name = this.dom.loginName.value.trim();
+                    const jenjang = this.dom.loginJenjang.value;
+                    const kelas = this.dom.loginKelas.value.trim();
+                    
+                    if (!name || !jenjang || !kelas) {
+                        this.showToast('Harap isi semua kolom.', 'error');
+                        return;
+                    }
+                    if (!this.dom.tosCheckbox.checked) {
+                        this.showToast('Harap setujui Syarat & Ketentuan.', 'error');
+                        return;
+                    }
+                    
+                    this.state.currentUser = { name, jenjang, kelas, avatar: name.charAt(0).toUpperCase() };
+                    this.saveData(this.config.dbUserKey, this.state.currentUser);
+                    
+                    // Muat progres (atau buat baru jika tidak ada)
+                    this.loadProgress(); 
+                    
+                    this.showApp();
+                },
+                
+                handleLogout() {
+                    this.showToast(`Sampai jumpa, ${this.state.currentUser.name}!`, 'success');
+                    this.state.currentUser = null;
+                    this.state.pageHistory = [];
+                    localStorage.removeItem(this.config.dbUserKey);
+                    
+                    // Sembunyikan nav & header, lalu navigasi ke login
+                    this.dom.globalHeader.classList.remove('visible');
+                    this.dom.bottomNav.classList.remove('visible');
+                    
+                    setTimeout(() => {
+                        this.navigate('page-login', true);
+                    }, 300);
+                },
+
+                // --- Dashboard (NAVIGATOR-AI) ---
+                updateDashboard() {
+                    if (!this.state.currentUser) return;
+                    
+                    const { liteRead, numerix, sciLab } = this.state.progress;
+                    
+                    this.dom.progressLiteRead.style.width = `${liteRead.percent}%`;
+                    this.dom.statsLiteReadPercent.textContent = `${liteRead.percent}%`;
+                    
+                    this.dom.progressNumerix.style.width = `${numerix.percent}%`;
+                    this.dom.statsNumerixPercent.textContent = `${numerix.percent}%`;
+                    
+                    this.dom.progressSciLab.style.width = `${sciLab.percent}%`;
+                    this.dom.statsSciLabPercent.textContent = `${sciLab.percent}%`;
+                    
+                    // Simulasi Rekomendasi SONAR-AI
+                    let recText = `Kamu hebat, ${this.state.currentUser.name}! Terus tingkatkan semua modul.`;
+                    let recAction = 'load-belajar';
+                    let recKey = 'lr-bel-3'; // Default ke ide pokok
+                    
+                    // Logika adaptif sederhana
+                    if (numerix.percent < 30 && numerix.weakness === 'persen') {
+                        recText = "Saya lihat progres Numerasi di bagian 'persen' masih rendah. Ayo kita coba ulas lagi!";
+                        recKey = 'num-bel-1';
+                    } else if (liteRead.percent < 30 && liteRead.weakness === 'ide pokok') {
+                        recText = "Kamu sering keliru menentukan 'ide pokok'. Bagaimana kalau kita latihan Teks Eksplanasi?";
+                        recKey = 'lr-bel-3';
+                    }
+                    
+                    this.dom.sonarRecText.textContent = recText;
+                    this.dom.sonarRecBtn.style.display = 'inline-block';
+                    this.dom.sonarRecBtn.dataset.action = recAction;
+                    this.dom.sonarRecBtn.dataset.key = recKey;
+                },
+                
+                // --- Profil ---
+                updateProfilePage() {
+                    this.dom.profileAvatar.textContent = this.state.currentUser.avatar;
+                    this.dom.profileName.textContent = this.state.currentUser.name;
+                    this.dom.profileInfo.textContent = `${this.state.currentUser.jenjang} - ${this.state.currentUser.kelas}`;
+                    
+                    // Info Penyimpanan
+                    try {
+                        const used = (JSON.stringify(localStorage).length / 1024).toFixed(2);
+                        this.dom.storageInfo.textContent = `${used} KB terpakai`;
+                    } catch (e) {
+                        this.dom.storageInfo.textContent = 'Tidak dapat diakses';
+                    }
+                },
+                
+                handleResetProgress(e) {
+                    const btn = e.target;
+                    if (btn.classList.contains('confirm-reset')) {
+                        // Aksi reset
+                        this.state.progress = {
+                            liteRead: { level: 1, percent: 0, weakness: 'ide pokok' },
+                            numerix: { level: 1, percent: 0, weakness: 'persen' },
+                            sciLab: { level: 1, percent: 0, weakness: 'variabel' },
+                        };
+                        this.saveProgress();
+                        this.updateDashboard();
+                        this.showToast('Progres berhasil direset!', 'success');
+                        btn.textContent = 'Reset Semua Progres';
+                        btn.classList.remove('confirm-reset');
+                    } else {
+                        // Minta konfirmasi
+                        this.showToast('Tekan lagi untuk konfirmasi reset.', 'warning');
+                        btn.textContent = 'Tekan Lagi untuk Konfirmasi';
+                        btn.classList.add('confirm-reset');
+                        setTimeout(() => {
+                             btn.textContent = 'Reset Semua Progres';
+                             btn.classList.remove('confirm-reset');
+                        }, 3000); // Batal konfirmasi setelah 3 detik
+                    }
+                },
+
+                // --- Navigasi Bawah ---
+                handleNavClick(e) {
+                    const navItem = e.target.closest('.nav-item');
+                    if (!navItem) return;
+                    
+                    const pageId = navItem.dataset.navigateTo;
+                    // this.state.pageHistory = []; // Dihapus agar tombol kembali berfungsi di seluruh tab
+                    this.navigate(pageId);
+                },
+                
+                // --- ASK-SONAR ---
+                handleChatSend() {
+                    const query = this.dom.chatInput.value.trim();
+                    if (!query) return;
+                    
+                    this.addChatMessage('user', query);
+                    this.dom.chatInput.value = '';
+                    
+                    // Simulasi respons AI
+                    this.getSonarResponse(query);
+                },
+                
+                addChatMessage(sender, text) {
+                    const bubble = document.createElement('div');
+                    bubble.classList.add('chat-bubble', `sender-${sender}`);
+                    bubble.textContent = text;
+                    this.dom.chatContainer.appendChild(bubble);
+                    
+                    // Auto-scroll ke bawah
+                    this.dom.chatContainer.scrollTop = this.dom.chatContainer.scrollHeight;
+                },
+                
+                getSonarResponse(query) {
+                    const lowerQuery = query.toLowerCase();
+                    let response = "Maaf, saya belum mengerti pertanyaan itu. Coba tanyakan tentang literasi, numerasi, atau sains.";
+                    
+                    // Logika respons berbasis kata kunci
+                    if (lowerQuery.includes('halo') || lowerQuery.includes('hai')) {
+                        response = `Halo juga, ${this.state.currentUser.name}! Ada yang bisa saya bantu?`;
+                    } else if (lowerQuery.includes('persen') || lowerQuery.includes('diskon')) {
+                        response = "Persen artinya 'per seratus'. Untuk menghitung diskon 30% dari 200.000, kamu hitung (30/100) * 200.000 = 60.000. Jadi harga akhirnya 200.000 - 60.000 = 140.000.";
+                    } else if (lowerQuery.includes('ide pokok') || lowerQuery.includes('paragraf')) {
+                        response = "Ide pokok adalah gagasan utama yang dibahas dalam suatu paragraf. Biasanya ada di kalimat pertama (deduktif) atau terakhir (induktif).";
+                    } else if (lowerQuery.includes('gerhana')) {
+                        response = "Gerhana bulan terjadi saat bumi berada di antara matahari dan bulan, sehingga bayangan bumi menutupi bulan.";
+                    } else if (lowerQuery.includes('suhu') || lowerQuery.includes('reaksi')) {
+                        response = "Umumnya, menaikkan suhu akan mempercepat laju reaksi. Ini karena partikel memiliki energi kinetik lebih tinggi dan lebih sering bertumbukan.";
+                    } else if (this.state.progress.numerix.weakness === 'persen' && (lowerQuery.includes('sulit') || lowerQuery.includes('bantu'))) {
+                        response = "Saya lihat kamu sedang fokus pada 'persen'. Apakah kamu ingin saya jelaskan lagi cara menghitung persentase?";
+                    }
+                    
+                    // Tampilkan respons dengan delay
+                    this.dom.chatContainer.scrollTop = this.dom.chatContainer.scrollHeight; // Scroll lagi
+                    setTimeout(() => {
+                        this.addChatMessage('sonar', response);
+                    }, 800 + Math.random() * 500); // Delay acak
+                },
+                
+                // --- Dynamic Content Handlers ---
+                
+                loadList(listKey) {
+                    const listData = this.db[listKey];
+                    if (!listData) {
+                        console.error('Data list tidak ditemukan:', listKey);
+                        return;
+                    }
+                    
+                    let html = '';
+                    listData.items.forEach(item => {
+                        // Jika ini Bank Rumus
+                        if (listData.isRumus) {
+                             html += `<div class="glass-card feature-card">
+                                        <div class="feature-card-info">
+                                            <h3>${item.title}</h3>
+                                            <p style="color: var(--light-blue-2); font-weight: 500; margin-top: 5px;">${item.formula}</p>
+                                            <p>${item.description}</p>
+                                        </div>
+                                     </div>`;
+                        } else {
+                        // Jika ini list belajar/latihan biasa
+                             html += `<div class="glass-card feature-card" data-action="${item.action}" data-key="${item.key}">
+                                        <div class="feature-card-info">
+                                            <h3>${item.title}</h3>
+                                            <p>${item.description}</p>
+                                        </div>
+                                        <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                     </div>`;
+                        }
+                    });
+                    
+                    this.dom.modulListContainer.innerHTML = html;
+                    this.navigate('page-modul-list');
+                    this.updateUI('page-modul-list', listData.title); // Override judul header
+                },
+                
+                loadBelajar(contentKey) {
+                    const content = this.db.content[contentKey];
+                    if (!content) {
+                        console.error('Konten tidak ditemukan:', contentKey);
+                        return;
+                    }
+                    
+                    this.dom.belajarTitle.textContent = content.title;
+                    this.dom.belajarContent.innerHTML = content.content; // Gunakan innerHTML untuk merender tag <p>, <strong>, dll.
+                    this.dom.belajarSonarTip.textContent = content.sonarTip;
+                    
+                    // Tampilkan tombol latihan jika ada
+                    if (content.latihanKey) {
+                        this.dom.belajarStartLatihanBtn.style.display = 'block';
+                        this.dom.belajarStartLatihanBtn.dataset.key = content.latihanKey;
+                    } else {
+                        this.dom.belajarStartLatihanBtn.style.display = 'none';
+                    }
+                    
+                    // Tampilkan simulasi jika ada
+                    if (content.simulation === 'suhu') {
+                        this.dom.belajarSimContainer.style.display = 'block';
+                        this.handleSciLabSimulation(this.dom.sciSlider.value); // Reset simulasi
+                    } else {
+                        this.dom.belajarSimContainer.style.display = 'none';
+                    }
+                    
+                    this.navigate('page-belajar');
+                    this.updateUI('page-belajar', content.title);
+                },
+
+                loadLatihan(quizKey) {
+                    const quizData = this.db.quiz[quizKey];
+                    if (!quizData) {
+                        console.error('Kuis tidak ditemukan:', quizKey);
+                        return;
+                    }
+                    
+                    this.state.currentQuizKey = quizKey;
+                    this.state.currentQuestionIndex = 0;
+                    this.state.currentQuizScore = 0;
+                    
+                    // Sembunyikan bagian summary
+                    this.dom.latihanSummaryView.style.display = 'none';
+                    this.dom.latihanNextBtn.style.display = 'none';
+                    this.dom.latihanFeedback.style.display = 'none';
+                    
+                    this.renderLatihanQuestion();
+                    this.navigate('page-latihan');
+                    this.updateUI('page-latihan', quizData.title);
+                },
+                
+                renderLatihanQuestion() {
+                    const quizData = this.db.quiz[this.state.currentQuizKey];
+                    const question = quizData.questions[this.state.currentQuestionIndex];
+                    
+                    if (quizData.type === 'mcq') {
+                        // Tampilkan UI Pilihan Ganda
+                        this.dom.latihanQuestionView.style.display = 'block';
+                        this.dom.latihanInputView.style.display = 'none';
+                        
+                        this.dom.latihanTitle.textContent = `${quizData.title} (${this.state.currentQuestionIndex + 1}/${quizData.questions.length})`;
+                        this.dom.latihanQuestionText.textContent = question.text;
+                        
+                        let optionsHtml = '';
+                        question.options.forEach((option, index) => {
+                            optionsHtml += `<button class="answer-option" data-index="${index}">${String.fromCharCode(65 + index)}. ${option}</button>`;
+                        });
+                        
+                        this.dom.latihanAnswerOptions.innerHTML = optionsHtml;
+                        this.dom.latihanAnswerOptions.classList.remove('disabled');
+                        
+                    } else if (quizData.type === 'input') {
+                        // Tampilkan UI Input Angka
+                        this.dom.latihanQuestionView.style.display = 'none';
+                        this.dom.latihanInputView.style.display = 'block';
+                        
+                        this.dom.latihanInputTitle.textContent = `${quizData.title} (${this.state.currentQuestionIndex + 1}/${quizData.questions.length})`;
+                        this.dom.latihanInputQuestionText.textContent = question.text;
+                        this.dom.latihanInputField.value = '';
+                        this.dom.latihanInputSubmitBtn.disabled = false;
+                    }
+                    
+                    // Sembunyikan feedback dan tombol lanjut
+                    this.dom.latihanFeedback.style.display = 'none';
+                    this.dom.latihanNextBtn.style.display = 'none';
+                },
+                
+                handleLatihanAnswer(selectedIndex) {
+                    const quizData = this.db.quiz[this.state.currentQuizKey];
+                    const question = quizData.questions[this.state.currentQuestionIndex];
+                    const isCorrect = (selectedIndex === question.correct);
+                    
+                    this.dom.latihanAnswerOptions.classList.add('disabled'); // Matikan tombol
+                    
+                    // Tandai jawaban
+                    this.dom.latihanAnswerOptions.querySelectorAll('.answer-option').forEach((btn, index) => {
+                        if (index === question.correct) {
+                            btn.classList.add('correct');
+                        } else if (index === selectedIndex) {
+                            btn.classList.add('wrong');
+                        }
+                    });
+                    
+                    this.showLatihanFeedback(isCorrect, question.feedback);
+                },
+                
+                handleLatihanInputAnswer() {
+                    const quizData = this.db.quiz[this.state.currentQuizKey];
+                    const question = quizData.questions[this.state.currentQuestionIndex];
+                    const answer = this.dom.latihanInputField.value;
+                    
+                    this.dom.latihanInputSubmitBtn.disabled = true;
+                    
+                    const isCorrect = (answer == question.correct);
+                    let feedback = "";
+                    
+                    if (isCorrect) {
+                        feedback = question.feedback.correct;
+                    } else if (answer in question.feedback) {
+                        feedback = question.feedback[answer]; // Umpan balik khusus
+                    } else {
+                        feedback = question.feedback.wrong; // Umpan balik salah generik
+                    }
+
+                    this.showLatihanFeedback(isCorrect, feedback);
+                },
+                
+                showLatihanFeedback(isCorrect, feedback) {
+                    if (isCorrect) {
+                        this.state.currentQuizScore++;
+                        this.dom.latihanFeedbackText.textContent = feedback;
+                        this.dom.latihanFeedback.style.borderColor = 'var(--light-blue-2)';
+                        this.dom.latihanFeedback.style.background = 'var(--green-correct)';
+                    } else {
+                        this.dom.latihanFeedbackText.textContent = feedback;
+                        this.dom.latihanFeedback.style.borderColor = 'rgba(255, 80, 80, 0.5)';
+                        this.dom.latihanFeedback.style.background = 'var(--red-wrong)';
+                        
+                        // Update kelemahan
+                        if(this.state.currentQuizKey.startsWith('lr-')) this.state.progress.liteRead.weakness = 'latihan soal';
+                        if(this.state.currentQuizKey.startsWith('num-')) this.state.progress.numerix.weakness = 'latihan soal';
+                        if(this.state.currentQuizKey.startsWith('sci-')) this.state.progress.sciLab.weakness = 'latihan soal';
+                    }
+                    
+                    this.dom.latihanFeedback.style.display = 'block';
+                    this.dom.latihanNextBtn.style.display = 'block';
+                    this.saveProgress();
+                },
+                
+                handleNextQuestion() {
+                    this.state.currentQuestionIndex++;
+                    const quizData = this.db.quiz[this.state.currentQuizKey];
+                    
+                    if (this.state.currentQuestionIndex < quizData.questions.length) {
+                        this.renderLatihanQuestion();
+                    } else {
+                        // Kuis Selesai
+                        this.showLatihanSummary();
+                    }
+                },
+                
+                showLatihanSummary() {
+                    const quizData = this.db.quiz[this.state.currentQuizKey];
+                    const total = quizData.questions.length;
+                    const score = this.state.currentQuizScore;
+                    const percent = Math.round((score / total) * 100);
+                    
+                    // Sembunyikan soal
+                    this.dom.latihanQuestionView.style.display = 'none';
+                    this.dom.latihanInputView.style.display = 'none';
+                    this.dom.latihanFeedback.style.display = 'none';
+                    this.dom.latihanNextBtn.style.display = 'none';
+                    
+                    // Tampilkan summary
+                    this.dom.latihanSummaryView.style.display = 'block';
+                    this.dom.latihanSummaryScore.textContent = `Skor Anda: ${score} / ${total} (${percent}%)`;
+                    
+                    let feedback = "Kerja bagus!";
+                    if (percent < 50) feedback = "Jangan menyerah, ayo pelajari lagi materinya!";
+                    else if (percent < 80) feedback = "Sudah bagus, tapi masih bisa ditingkatkan!";
+                    this.dom.latihanSummaryFeedback.textContent = feedback;
+                    
+                    // Update progres global
+                    if(this.state.currentQuizKey.startsWith('lr-')) this.state.progress.liteRead.percent = Math.max(this.state.progress.liteRead.percent, percent);
+                    if(this.state.currentQuizKey.startsWith('num-')) this.state.progress.numerix.percent = Math.max(this.state.progress.numerix.percent, percent);
+                    if(this.state.currentQuizKey.startsWith('sci-')) this.state.progress.sciLab.percent = Math.max(this.state.progress.sciLab.percent, percent);
+                    this.saveProgress();
+                },
+                
+                // --- Simulasi SCI-LAB ---
+                handleSciLabSimulation(value) {
+                    const v = parseInt(value);
+                    this.dom.sciSliderValue.textContent = `Suhu: ${v}°C`;
+                    
+                    // Hubungan non-linear sederhana
+                    const laju = 10 + Math.pow(v / 10, 2);
+                    this.dom.sciGraphBar.style.height = `${Math.min(laju, 180)}px`; // Max 180px
+                    
+                    let feedbackText = "";
+                    if (v < 20) {
+                        feedbackText = "Suhu masih rendah. Partikel bergerak lambat, laju reaksi sangat rendah.";
+                        this.state.progress.sciLab.weakness = 'interpretasi suhu rendah';
+                    } else if (v < 60) {
+                        feedbackText = "Suhu sedang. Laju reaksi mulai meningkat karena tumbukan antar partikel lebih sering terjadi.";
+                    } else {
+                        feedbackText = "Suhu tinggi! Perhatikan, laju reaksi meningkat drastis. Energi kinetik partikel sangat tinggi!";
+                        this.state.progress.sciLab.percent = Math.min(100, this.state.progress.sciLab.percent + 5);
+                    }
+                    
+                    this.dom.sciLabFeedbackText.textContent = feedbackText;
+                    this.saveProgress();
+                },
+
+                // --- Manajemen Data (LocalStorage) ---
+                saveData(key, data) {
+                    try {
+                        localStorage.setItem(key, JSON.stringify(data));
+                    } catch (e) {
+                        console.error('Gagal menyimpan ke localStorage:', e);
+                        this.showToast('Gagal menyimpan data. Memori mungkin penuh.', 'error');
+                    }
+                },
+                
+                loadData(key) {
+                    try {
+                        const data = localStorage.getItem(key);
+                        return data ? JSON.parse(data) : null;
+                    } catch (e) {
+                        console.error('Gagal memuat dari localStorage:', e);
+                        return null;
+                    }
+                },
+                
+                loadUser() {
+                    this.state.currentUser = this.loadData(this.config.dbUserKey);
+                },
+                
+                loadProgress() {
+                    const savedProgress = this.loadData(this.config.dbProgressKey);
+                    if (savedProgress) {
+                        this.state.progress = savedProgress;
+                    } else {
+                        this.saveProgress(); // Simpan progres default jika belum ada
+                    }
+                },
+                
+                saveProgress() {
+                    this.saveData(this.config.dbProgressKey, this.state.progress);
+                },
+                
+                // --- Utilitas ---
+                showToast(message, type = 'info') {
+                    // Buat elemen toast
+                    const toast = document.createElement('div');
+                    toast.textContent = message;
+                    toast.style.position = 'fixed';
+                    toast.style.bottom = '90px'; // Di atas nav bar
+                    toast.style.left = '50%';
+                    toast.style.transform = 'translateX(-50%)';
+                    toast.style.padding = '12px 20px';
+                    toast.style.borderRadius = '8px';
+                    toast.style.color = '#fff';
+                    toast.style.zIndex = '100';
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.3s, bottom 0.3s';
+                    
+                    if (type === 'error') {
+                        toast.style.background = 'rgba(255, 80, 80, 0.8)';
+                    } else if (type === 'success') {
+                        toast.style.background = 'rgba(100, 255, 218, 0.8)';
+                        toast.style.color = '#0a192f';
+                    } else { // info atau warning
+                        toast.style.background = 'rgba(0, 122, 255, 0.8)';
+                    }
+                    
+                    document.body.appendChild(toast);
+                    
+                    // Animasi muncul
+                    setTimeout(() => {
+                        toast.style.opacity = '1';
+                        toast.style.bottom = '100px';
+                    }, 10);
+                    
+                    // Animasi hilang
+                    setTimeout(() => {
+                        toast.style.opacity = '0';
+                        toast.style.bottom = '90px';
+                        setTimeout(() => {
+                            if(document.body.contains(toast)) {
+                                document.body.removeChild(toast);
+                            }
+                        }, 300);
+                    }, 2500); // Tampil selama 2.5 detik
+                }
+            };
+            
+            // Jalankan Aplikasi
+            App.init();
+
+        });
+    </script>
+</body>
+</html>
